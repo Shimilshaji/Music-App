@@ -54,6 +54,10 @@ export function parseSongTitle(title) {
   return { song: parts[0] || '', extra: parts[1] || '' };
 }
 
+// Letters we can show: English, or an Indian script that romanize() converts.
+const FOREIGN = /(?![\p{Script=Latin}\u0900-\u0D7F])\p{L}/gu;
+const readable = (text) => (String(text).match(FOREIGN) || []).length < 20;
+
 export async function findLyrics(title) {
   const { song, extra } = parseSongTitle(title);
   const wanted = norm(song);
@@ -63,7 +67,8 @@ export async function findLyrics(title) {
     if (!res.ok) throw new Error(`Lyrics service error (${res.status})`);
     const hits = (await res.json()).filter((h) => {
       const name = ` ${norm(h.trackName)} `;
-      return (h.plainLyrics || h.syncedLyrics) && name.includes(` ${wanted} `);
+      const text = h.plainLyrics || h.syncedLyrics;
+      return text && readable(text) && name.includes(` ${wanted} `);
     });
     // Prefer lyrics already typed in English letters, then timed ones.
     const score = (h) => (/[\u0900-\u0D7F]/.test(h.plainLyrics || h.syncedLyrics) ? 0 : 2) + (h.syncedLyrics ? 1 : 0);

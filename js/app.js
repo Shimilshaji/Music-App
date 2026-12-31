@@ -78,6 +78,7 @@ let libFilter = 'all';
 
 let queue = [...SYNTH_TRACKS];
 let currentTrack = SYNTH_TRACKS[0];
+let extendingQueue = false;
 let hasStartedOnce = false;
 let isSeeking = false;
 let sleepTimerId = null;
@@ -126,7 +127,7 @@ async function loadForYou() {
 
 function allKnownTracks() {
   const map = new Map();
-  for (const list of [SYNTH_TRACKS, state.customTracks, state.youtubeTracks, ytSearchResults, langYtTracks, langTracks, langRadio, localTracks, onlineTracks, CURATED_RADIO_PRESETS, radioStations, queue, forYouTracks]) {
+  for (const list of [SYNTH_TRACKS, state.customTracks, state.youtubeTracks, ytSearchResults, langYtTracks, langTracks, langRadio, localTracks, onlineTracks, CURATED_RADIO_PRESETS, radioStations, queue, forYouTracks, state.recentTracks || []]) {
     for (const t of list) {
       if (t && t.id && !map.has(t.id)) map.set(t.id, t);
     }
@@ -178,6 +179,10 @@ async function playTrack(track, newQueue = null) {
 
   // Record in recents
   state.recentIds = [track.id, ...state.recentIds.filter((id) => id !== track.id)].slice(0, 20);
+  // Local files cannot be reopened later, so they are not kept.
+  if (track.source !== 'local') {
+    state.recentTracks = [track, ...(state.recentTracks || []).filter((t) => t.id !== track.id)].slice(0, 20);
+  }
   saveState(state);
 
   recordPlay(track, selectedLanguage);
@@ -236,9 +241,32 @@ function playNext(auto = false) {
   } else if (state.repeat === 'all' || !auto) {
     playTrack(queue[0]);
   } else {
-    engine.pause();
-    updatePlayButtons();
+    playSimilar();
   }
+}
+
+// Queue finished: carry on with more songs by the same artist or in the same language.
+async function playSimilar() {
+  if (extendingQueue) return;
+  extendingQueue = true;
+  const after = currentTrack;
+  try {
+    const lang = selectedLanguage === 'All' ? '' : selectedLanguage;
+    const known = new Set([...queue.map((t) => t.id), ...(state.recentTracks || []).map((t) => t.id)]);
+    const query = after?.source === 'youtube' ? `${after.artist} songs` : `${lang} songs`.trim();
+    const found = state.ytApiKey ? await searchYouTubeWithKey(query, state.ytApiKey, 12, selectedLanguage) : [];
+    const fresh = found.filter((t) => !known.has(t.id));
+    if (currentTrack !== after) return; // another song was chosen meanwhile
+    if (fresh.length) {
+      queue.push(...fresh);
+      playTrack(fresh[0]);
+      return;
+    }
+  } catch (_) { /* no network or quota: just stop */ } finally {
+    extendingQueue = false;
+  }
+  engine.pause();
+  updatePlayButtons();
 }
 
 function playPrev() {
@@ -679,6 +707,12 @@ function renderMain() {
             </div>`;
         }).join('')}
       </div>
+
+      ${(state.recentTracks || []).filter(matchesSearch).length ? `
+        <section aria-labelledby="sec-recent">
+          <div class="section-header"><h2 id="sec-recent">Recently played</h2></div>
+          <div class="track-grid">${state.recentTracks.filter(matchesSearch).slice(0, 10).map(trackCardHTML).join('')}</div>
+        </section>` : ''}
 
       ${forYouTracks.length ? `
         <section aria-labelledby="sec-for-you">
@@ -1182,6 +1216,20 @@ function bindViewEvents(container, collectionTracks) {
   }));
 }
 
+async function shareTrack(track) {
+  const url = track.videoId ? `https://youtu.be/${track.videoId}` : 'https://shimilshaji.github.io/Music-App/';
+  const text = `${track.title} - ${track.artist}`;
+  try {
+    if (navigator.share) await navigator.share({ title: text, text, url });
+    else {
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      toast('Link copied');
+    }
+  } catch (err) {
+    if (err?.name !== 'AbortError') toast('Could not share this song');
+  }
+}
+
 async function playFullOnYouTube(track) {
   const query = `${track.title} ${track.artist} full song`.trim();
   if (state.ytApiKey) {
@@ -1223,7 +1271,21 @@ function renderDrawer() {
       </div>
       <button class="icon-btn ${liked ? 'is-liked' : ''}" data-drawer-like="${esc(currentTrack.id)}" aria-label="Like ${esc(currentTrack.title)}" aria-pressed="${liked}">${HEART_SVG}</button>
     </div>
+    <div class="np-actions">
+      <button type="button" data-np="add">+ Playlist</button>
+      <button type="button" data-np="sleep">Timer</button>
+      <button type="button" data-np="share">Share</button>
+      <button type="button" data-np="queue">Queue</button>
+    </div>
     ${currentTrack.isPreview ? `<button class="btn btn-accent btn-block btn-sm" style="margin-top:12px" id="drawer-play-full-yt">Play Full Song via YouTube</button>` : ''}`;
+  $$('[data-np]', npBox).forEach((btn) => btn.addEventListener('click', () => {
+    const action = btn.dataset.np;
+    if (action === 'add') openAddToPlaylist(currentTrack.id);
+    else if (action === 'sleep') $('#sleep-btn').click();
+    else if (action === 'queue') $('[data-drawer-tab="queue"]').click();
+    else shareTrack(currentTrack);
+  }));
+
   const dFullYt = $('#drawer-play-full-yt');
   if (dFullYt) dFullYt.addEventListener('click', () => playFullOnYouTube(currentTrack));
   const dLike = $('[data-drawer-like]');
@@ -1480,6 +1542,12 @@ function init() {
   engine.setEqAll(state.eqGains);
 
   engine.onEnded = () => playNext(true);
+
+  // Continue with the last song
+  if (state.recentTracks?.length) {
+    currentTrack = state.recentTracks[0];
+    queue = [...state.recentTracks];
+  }
   engine.onError = () => {
     toast('Playback error — this stream may be offline or blocked.');
     updatePlayButtons();

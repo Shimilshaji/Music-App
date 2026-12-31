@@ -53,6 +53,7 @@ export function loadState() {
       youtubeTracks: Array.isArray(parsed.youtubeTracks) ? parsed.youtubeTracks : [],
       ytApiKey: parsed.ytApiKey || DEFAULT_YT_KEY,
       recentIds: Array.isArray(parsed.recentIds) ? parsed.recentIds : [],
+      recentTracks: Array.isArray(parsed.recentTracks) ? parsed.recentTracks : [],
       eqGains: Array.isArray(parsed.eqGains) && parsed.eqGains.length === 5 ? parsed.eqGains : [0, 0, 0, 0, 0],
     };
   } catch (_) {
@@ -70,6 +71,7 @@ export function saveState(state) {
       // Don't copy the shared key into storage, so a replaced key takes effect.
       ytApiKey: state.ytApiKey === DEFAULT_YT_KEY ? '' : state.ytApiKey,
       recentIds: state.recentIds.slice(0, 20),
+      recentTracks: (state.recentTracks || []).slice(0, 20),
       theme: state.theme,
       language: state.language,
       volume: state.volume,
