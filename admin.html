@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Sonaro Admin</title>
+  <link rel="icon" href="assets/sonaro-logo.png" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0 auto; max-width: 720px; padding: 20px 16px 40px; background: #000; color: #fff; font: 15px/1.45 system-ui, sans-serif; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { font-size: 24px; } h2 { font-size: 16px; margin: 28px 0 10px; }
+    button { padding: 10px 16px; border: 0; border-radius: 999px; background: #1db954; color: #000; font: 700 14px system-ui, sans-serif; cursor: pointer; }
+    [hidden] { display: none !important; }
+    #stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .card { padding: 14px; border-radius: 16px; background: #1c1c1e; display: flex; flex-direction: column; }
+    .card strong { font-size: 28px; }
+    span, small { color: #a1a1a8; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tags li { padding: 6px 12px; border-radius: 999px; background: #1c1c1e; }
+    input, textarea { width: 100%; margin-bottom: 10px; padding: 12px; border: 1px solid #333; border-radius: 12px; background: #111; color: #fff; font: inherit; }
+    .user { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #222; }
+    .user div { min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+    .user button { background: #2c2c2e; color: #ff8a80; }
+    #power.danger { background: #ff453a; color: #fff; }
+  </style>
+</head>
+<body>
+  <header><h1>Sonaro Admin</h1><button type="button" id="signout" hidden>Sign out</button></header>
+  <button type="button" id="signin" hidden>Sign in with Google</button>
+  <p id="status" role="status"></p>
+  <main id="panel" hidden>
+    <button type="button" id="refresh">Refresh</button>
+    <h2>App on / off</h2>
+    <p id="power-state"></p>
+    <input id="off-message" maxlength="200" placeholder="Message to show while the app is off (optional)" />
+    <button type="button" id="power"></button>
+    <h2>Overview</h2><div id="stats"></div>
+    <h2>Languages chosen</h2><ul id="languages" class="tags"></ul>
+    <h2>Categories chosen</h2><ul id="categories" class="tags"></ul>
+    <h2>Announcement to all users</h2>
+    <textarea id="announcement" rows="3" maxlength="300" placeholder="Leave empty to show nothing"></textarea>
+    <button type="button" id="publish">Save announcement</button>
+    <h2>Users</h2>
+    <input id="find" type="search" placeholder="Search name or email" />
+    <ul id="users"></ul>
+  </main>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>
