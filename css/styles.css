@@ -1975,3 +1975,46 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Animations ---------- */
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes art-breathe { 50% { transform: scale(1.025); } }
+.track-card, .quick-tile, .chip, .lang-chip { transition: transform 0.15s var(--ease), background 0.2s; }
+.track-card:active, .quick-tile:active, .chip:active, .lang-chip:active { transform: scale(0.95); }
+.np-hero-art { animation: rise-in 0.4s var(--ease), art-breathe 6s ease-in-out 0.4s infinite; }
+.lyrics-line { transition: color 0.3s, transform 0.3s; transform-origin: left; }
+.lyrics-line.is-active { transform: scale(1.06); }
+
+/* ---------- Phone layout ---------- */
+@media (max-width: 820px) {
+  .app-shell { height: calc(100vh - 140px); height: calc(100dvh - 140px); padding: 0; }
+  .player-bar { height: 140px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .queue-drawer {
+    top: 0; left: 0; right: 0; bottom: 140px; width: auto; max-width: none; border-radius: 0;
+    animation: sheet-up 0.3s var(--ease);
+  }
+  .queue-drawer[hidden] { display: none; }
+
+  /* Larger, easier to read text */
+  .card-title, .quick-tile-title, .player-title, .nav-item { font-size: 16px; }
+  .card-sub, .player-artist { font-size: 14px; }
+  .chip, .lang-chip { font-size: 15px; padding-top: 10px; padding-bottom: 10px; white-space: nowrap; }
+  .greeting-title { font-size: 26px; }
+  .section-header h2 { font-size: 21px; }
+  .lyrics-body { font-size: 18px; max-height: 42vh; }
+
+  /* One swipeable line of languages and genres instead of several rows */
+  .lang-bar, .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .lang-bar > * { flex-shrink: 0; }
+  .track-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .track-card { padding: 10px; }
+}
+
+/* Tap ripple and playing animation */
+.tap-ripple {
+  position: fixed; z-index: 9999; width: 72px; height: 72px; margin: -36px 0 0 -36px;
+  border-radius: 50%; background: var(--accent); pointer-events: none;
+}
+@keyframes play-pulse { 50% { box-shadow: 0 0 0 9px rgba(29, 185, 84, 0); } }
+body.is-playing #play-pause-btn { box-shadow: 0 0 0 0 rgba(29, 185, 84, 0.55); animation: play-pulse 1.6s ease-out infinite; }
