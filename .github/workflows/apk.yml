@@ -36,8 +36,8 @@ jobs:
                   applicationId 'io.github.shimilshaji.sonaro'
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '1.1'
               }
           }
           END
@@ -45,15 +45,21 @@ jobs:
           cat > android/app/src/main/AndroidManifest.xml <<'END'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
               <application android:label="Sonaro" android:icon="@drawable/icon"
                   android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden">
+                  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+                      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+                  <service android:name=".PlayerService" android:exported="false"
+                      android:foregroundServiceType="mediaPlayback" />
               </application>
           </manifest>
           END
@@ -61,9 +67,15 @@ jobs:
           cat > android/app/src/main/java/io/github/shimilshaji/sonaro/MainActivity.java <<'END'
           package io.github.shimilshaji.sonaro;
 
+          import android.Manifest;
           import android.app.Activity;
+          import android.content.Context;
           import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
           import android.os.Bundle;
+          import android.view.View;
+          import android.webkit.JavascriptInterface;
           import android.webkit.WebChromeClient;
           import android.webkit.WebResourceRequest;
           import android.webkit.WebSettings;
@@ -71,16 +83,48 @@ jobs:
           import android.webkit.WebViewClient;
 
           public class MainActivity extends Activity {
+              private static MainActivity current;
               private WebView web;
+
+              /** Keeps the page running as visible after the app is left or the screen is locked. */
+              static class PlayerWebView extends WebView {
+                  PlayerWebView(Context c) { super(c); }
+                  @Override
+                  protected void onWindowVisibilityChanged(int visibility) {
+                      super.onWindowVisibilityChanged(View.VISIBLE);
+                  }
+              }
+
+              /** Reports the song name and play state to the notification. */
+              private static final String WATCH =
+                  "if(!window.__sonaro){window.__sonaro=1;var last='';setInterval(function(){"
+                  + "var t=document.getElementById('player-title'),a=document.getElementById('player-artist');"
+                  + "if(!t||!a)return;var p=document.body.classList.contains('is-playing');"
+                  + "var k=t.textContent+'|'+a.textContent+'|'+p;"
+                  + "if(k!==last){last=k;SonaroNative.update(t.textContent,a.textContent,p);}},1000);}";
+
+              static void press(String buttonId) {
+                  MainActivity m = current;
+                  if (m == null) return;
+                  m.runOnUiThread(() -> m.web.evaluateJavascript(
+                      "document.getElementById('" + buttonId + "').click()", null));
+              }
 
               @Override
               protected void onCreate(Bundle saved) {
                   super.onCreate(saved);
-                  web = new WebView(this);
+                  current = this;
+                  web = new PlayerWebView(this);
                   WebSettings s = web.getSettings();
                   s.setJavaScriptEnabled(true);
                   s.setDomStorageEnabled(true);
                   s.setMediaPlaybackRequiresUserGesture(false);
+                  web.addJavascriptInterface(new Object() {
+                      @JavascriptInterface
+                      public void update(String title, String artist, boolean playing) {
+                          runOnUiThread(() -> PlayerService.show(MainActivity.this, title, artist, playing));
+                      }
+                  }, "SonaroNative");
                   web.setWebChromeClient(new WebChromeClient());
                   web.setWebViewClient(new WebViewClient() {
                       @Override
@@ -89,15 +133,178 @@ jobs:
                           startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl()));
                           return true;
                       }
+
+                      @Override
+                      public void onPageFinished(WebView v, String url) {
+                          v.evaluateJavascript(WATCH, null);
+                      }
                   });
                   setContentView(web);
                   web.loadUrl("https://shimilshaji.github.io/Music-App/");
+
+                  if (Build.VERSION.SDK_INT >= 33
+                          && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                      requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
+                  }
               }
 
               @Override
               public void onBackPressed() {
                   if (web.canGoBack()) web.goBack();
                   else moveTaskToBack(true);
+              }
+
+              @Override
+              protected void onDestroy() {
+                  stopService(new Intent(this, PlayerService.class));
+                  web.destroy();
+                  current = null;
+                  super.onDestroy();
+              }
+          }
+          END
+
+          cat > android/app/src/main/java/io/github/shimilshaji/sonaro/PlayerService.java <<'END'
+          package io.github.shimilshaji.sonaro;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.media.MediaMetadata;
+          import android.media.session.MediaSession;
+          import android.media.session.PlaybackState;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.os.PowerManager;
+
+          public class PlayerService extends Service {
+              private static final String CHANNEL = "playback";
+              private static PlayerService running;
+              private static String title = "Sonaro";
+              private static String artist = "";
+              private static boolean playing;
+
+              private MediaSession session;
+              private PowerManager.WakeLock lock;
+
+              static void show(Context c, String newTitle, String newArtist, boolean isPlaying) {
+                  title = newTitle;
+                  artist = newArtist;
+                  playing = isPlaying;
+                  if (running != null) {
+                      running.refresh();
+                  } else if (playing) {
+                      Intent i = new Intent(c, PlayerService.class);
+                      try {
+                          if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
+                          else c.startService(i);
+                      } catch (IllegalStateException ignored) {
+                          // Android refuses a start from the background; the next play in the app starts it.
+                      }
+                  }
+              }
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      getSystemService(NotificationManager.class).createNotificationChannel(
+                          new NotificationChannel(CHANNEL, "Now playing", NotificationManager.IMPORTANCE_LOW));
+                  }
+                  session = new MediaSession(this, "Sonaro");
+                  session.setCallback(new MediaSession.Callback() {
+                      @Override public void onPlay() { MainActivity.press("play-pause-btn"); }
+                      @Override public void onPause() { MainActivity.press("play-pause-btn"); }
+                      @Override public void onSkipToNext() { MainActivity.press("next-btn"); }
+                      @Override public void onSkipToPrevious() { MainActivity.press("prev-btn"); }
+                  });
+                  session.setActive(true);
+                  lock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sonaro:playback");
+                  lock.setReferenceCounted(false);
+                  running = this;
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  String action = intent == null ? null : intent.getAction();
+                  if (action != null) MainActivity.press(action);
+                  Notification n = build();
+                  if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                  else startForeground(1, n);
+                  holdAwake();
+                  return START_NOT_STICKY;
+              }
+
+              private void refresh() {
+                  getSystemService(NotificationManager.class).notify(1, build());
+                  holdAwake();
+              }
+
+              private void holdAwake() {
+                  if (playing) lock.acquire(6 * 60 * 60 * 1000L);
+                  else if (lock.isHeld()) lock.release();
+              }
+
+              private Notification.Action button(int icon, String label, String buttonId, int code) {
+                  PendingIntent pi = PendingIntent.getService(this, code,
+                      new Intent(this, PlayerService.class).setAction(buttonId), PendingIntent.FLAG_IMMUTABLE);
+                  return new Notification.Action.Builder(icon, label, pi).build();
+              }
+
+              private Notification build() {
+                  session.setMetadata(new MediaMetadata.Builder()
+                      .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                      .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+                      .build());
+                  session.setPlaybackState(new PlaybackState.Builder()
+                      .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
+                          | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+                      .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                          PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                      .build());
+
+                  PendingIntent open = PendingIntent.getActivity(this, 0,
+                      new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                  Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                      ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+                  return b.setSmallIcon(android.R.drawable.ic_media_play)
+                      .setContentTitle(title)
+                      .setContentText(artist)
+                      .setContentIntent(open)
+                      .setOngoing(playing)
+                      .setOnlyAlertOnce(true)
+                      .setVisibility(Notification.VISIBILITY_PUBLIC)
+                      .addAction(button(android.R.drawable.ic_media_previous, "Previous", "prev-btn", 1))
+                      .addAction(button(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+                          playing ? "Pause" : "Play", "play-pause-btn", 2))
+                      .addAction(button(android.R.drawable.ic_media_next, "Next", "next-btn", 3))
+                      .setStyle(new Notification.MediaStyle()
+                          .setMediaSession(session.getSessionToken())
+                          .setShowActionsInCompactView(0, 1, 2))
+                      .build();
+              }
+
+              @Override
+              public void onTaskRemoved(Intent rootIntent) {
+                  stopSelf();
+              }
+
+              @Override
+              public void onDestroy() {
+                  running = null;
+                  if (lock.isHeld()) lock.release();
+                  session.release();
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
               }
           }
           END
