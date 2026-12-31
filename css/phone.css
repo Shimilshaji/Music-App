@@ -205,3 +205,12 @@ body.no-track .player-bar, body.no-track .queue-drawer { display: none; }
 .suggest-list span { min-width: 0; display: flex; flex-direction: column; }
 .suggest-list strong, .suggest-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suggest-list small { color: #8e8e93; font-size: 12px; }
+
+/* Announcement from the owner */
+.announcement { position: fixed; z-index: 450; left: 12px; right: 12px; top: 12px; max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: #1c1c1e; color: #fff; box-shadow: 0 14px 40px rgba(0, 0, 0, .55); }
+.announcement p { flex: 1; margin: 0; font-size: 14px; }
+.announcement button { border: 0; border-radius: 999px; padding: 8px 16px; font: 700 13px inherit; cursor: pointer; }
+
+/* Shown while the owner has the app switched off */
+.off-screen { position: fixed; inset: 0; z-index: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 32px; text-align: center; background: #000; color: #fff; }
+.off-screen p { max-width: 320px; color: #a1a1a8; }
