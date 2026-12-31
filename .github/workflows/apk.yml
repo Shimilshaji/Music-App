@@ -369,7 +369,11 @@ jobs:
         run: |
           mkdir out
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > android/app/sonaro.p12
+            # Stray spaces from copying are removed; the notice says what is wrong without showing the key
+            B64=$(printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]')
+            case "$B64" in MII*) head=yes ;; *) head=no ;; esac
+            echo "::notice::Key secret has ${#B64} characters, starts correctly: $head"
+            printf '%s' "$B64" | base64 -d > android/app/sonaro.p12
             gradle -p android assembleRelease
             cp android/app/build/outputs/apk/release/app-release.apk out/Sonaro.apk
           else
