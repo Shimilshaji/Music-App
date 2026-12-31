@@ -75,6 +75,7 @@ async function start() {
     $('announcement').value = settings.data()?.announcement || '';
     $('off-message').value = settings.data()?.offMessage || '';
     off = Boolean(settings.data()?.off);
+    checkBuild(Number(settings.data()?.updateVersion) || 0);
     renderPower(off);
     $('panel').hidden = false;
     draw();
@@ -89,6 +90,27 @@ async function start() {
     await db.setDoc(db.doc(store, 'app', 'settings'), { off: !off, offMessage: $('off-message').value.trim() }, { merge: true });
     off = !off;
     renderPower(off);
+  });
+
+  // The newest APK published by the build, announced to users only when the owner asks
+  let latest = 0;
+  async function checkBuild(announced) {
+    let text = 'No build has been published yet.';
+    try {
+      const res = await fetch('https://api.github.com/repos/Shimilshaji/Music-App/releases/latest');
+      latest = res.ok ? Number(String((await res.json()).tag_name).replace(/^v/, '')) || 0 : 0;
+    } catch (_) {
+      latest = 0;
+      text = 'Could not check the latest build.';
+    }
+    if (latest) text = latest > announced ? `Version 1.${latest} is ready. Users have not been told yet.` : `Users have been told about version 1.${latest}.`;
+    $('update-status').textContent = text;
+    $('send-update').disabled = !(latest > announced);
+  }
+  $('send-update').addEventListener('click', async () => {
+    if (!confirm(`Ask everyone with the Android app to update to 1.${latest}?`)) return;
+    await db.setDoc(db.doc(store, 'app', 'settings'), { updateVersion: latest }, { merge: true });
+    await checkBuild(latest);
   });
   $('publish').addEventListener('click', async () => {
     await db.setDoc(db.doc(store, 'app', 'settings'), { announcement: $('announcement').value.trim() }, { merge: true });

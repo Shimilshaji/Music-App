@@ -251,7 +251,7 @@ function playNext(auto = false) {
 
 // Queue finished: carry on with more songs by the same artist or in the same language.
 async function playSimilar() {
-  if (extendingQueue) return;
+  if (extendingQueue || localStorage.getItem('sonaro_autoplay') === 'off') return;
   extendingQueue = true;
   const after = currentTrack;
   try {
@@ -1545,7 +1545,9 @@ function tickProgress() {
     syncLyrics(cur, dur);
 
     $('#current-time').textContent = isLive ? 'LIVE' : fmtTime(cur);
-    $('#total-time').textContent = isLive ? '∞' : fmtTime(dur);
+    // The phone's full player counts down the time left
+    const countDown = document.body.classList.contains('player-open') && window.matchMedia('(max-width: 820px)').matches;
+    $('#total-time').textContent = isLive ? '∞' : countDown && dur > 0 ? `-${fmtTime(Math.max(0, dur - cur))}` : fmtTime(dur);
     $('#seek-fill').style.width = `${pct}%`;
     $('#seek-slider').value = String(Math.round(pct * 10));
     $('#seek-slider').setAttribute('aria-valuetext', isLive ? 'Live stream' : `${fmtTime(cur)} of ${fmtTime(dur)}`);

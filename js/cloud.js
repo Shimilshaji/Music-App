@@ -37,7 +37,8 @@ export async function watchSettings(app) {
   const db = await import(`${SDK}/firebase-firestore.js`);
   let shown = '';
   db.onSnapshot(db.doc(db.getFirestore(app), 'app', 'settings'), (snap) => {
-    const { off = false, offMessage = '', announcement = '' } = snap.data() || {};
+    const { off = false, offMessage = '', announcement = '', updateVersion = 0 } = snap.data() || {};
+    showUpdate(updateVersion);
     showOffScreen(off, offMessage);
     if (announcement !== shown) {
       shown = announcement;
@@ -75,5 +76,27 @@ function showAnnouncement(message) {
   close.textContent = 'OK';
   close.addEventListener('click', () => box.remove());
   box.append(text, close);
+  document.body.appendChild(box);
+}
+
+// Where every new build is published. Fixed here so the database cannot point users elsewhere.
+const APK_URL = 'https://github.com/Shimilshaji/Music-App/releases/latest/download/Sonaro.apk';
+
+/** In the Android app only: offers the download when the owner announces a newer version. */
+function showUpdate(latest) {
+  document.querySelector('.update-notice')?.remove();
+  const native = window.SonaroNative;
+  if (!native || !(latest > (native.version?.() || 0))) return;
+  native.notifyUpdate?.(latest); // a phone notification, once for each version
+  const box = document.createElement('div');
+  box.className = 'announcement update-notice';
+  box.setAttribute('role', 'status');
+  const text = document.createElement('p');
+  text.textContent = 'A new version of Sonaro is ready. Download it, then tap the file to install.';
+  const get = document.createElement('button');
+  get.type = 'button';
+  get.textContent = 'Update';
+  get.addEventListener('click', () => { window.location.href = APK_URL; });
+  box.append(text, get);
   document.body.appendChild(box);
 }

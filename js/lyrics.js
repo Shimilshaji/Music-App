@@ -110,7 +110,7 @@ export async function showLyrics(track) {
   lines = [];
   active = -1;
   box.scrollTop = 0;
-  message('Loading lyrics…');
+  message('Lyrics are coming together');
   try {
     const hit = await findLyrics(track.title);
     if (key !== shownFor) return; // the song changed while loading
