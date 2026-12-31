@@ -3,7 +3,10 @@ import { FIREBASE_CONFIG } from './firebase-config.js';
 import { syncUser, watchSettings } from './cloud.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/11.10.0';
-// Google does not allow this sign-in inside an Android WebView, so the APK skips it for now.
+// Google does not allow its popup inside an Android WebView, so the APK signs in natively.
+// APKs older than 1.2 cannot, and skip the login.
+const native = window.SonaroNative;
+const nativeLogin = typeof native?.signIn === 'function';
 const inApk = 'SonaroNative' in window || /; wv\)/.test(navigator.userAgent);
 
 if (FIREBASE_CONFIG) start().catch(() => { /* offline or blocked: let the app open */ });
@@ -15,8 +18,9 @@ async function start() {
   ]);
   const app = initializeApp(FIREBASE_CONFIG);
   watchSettings(app).catch(() => {});
-  if (inApk) return;
+  if (inApk && !nativeLogin) return;
   const session = auth.getAuth(app);
+  const signOut = () => { native?.signOut?.(); return auth.signOut(session); };
 
   const screen = document.createElement('div');
   screen.className = 'login-screen';
@@ -33,6 +37,7 @@ async function start() {
   const error = screen.querySelector('.login-error');
   screen.querySelector('.login-google').addEventListener('click', async () => {
     error.textContent = '';
+    if (nativeLogin) { native.signIn(); return; }
     try {
       await auth.signInWithPopup(session, new auth.GoogleAuthProvider());
     } catch (err) {
@@ -40,19 +45,34 @@ async function start() {
     }
   });
 
+  // The APK calls this after the Android account chooser closes
+  window.sonaroGoogle = async (idToken, code) => {
+    if (!idToken) {
+      // 10: this APK's signing key is not registered, so do not lock people out
+      if (code === 10) screen.hidden = true;
+      else if (code !== 12501) error.textContent = `Could not sign in (code ${code}).`;
+      return;
+    }
+    try {
+      await auth.signInWithCredential(session, auth.GoogleAuthProvider.credential(idToken));
+    } catch (_) {
+      error.textContent = 'Could not sign in. Please try again.';
+    }
+  };
+
   // Signed-in account and sign out, at the end of Settings
   const out = document.createElement('button');
   out.type = 'button';
-  out.addEventListener('click', () => auth.signOut(session));
+  out.addEventListener('click', signOut);
   document.querySelector('.settings-list')?.appendChild(out);
 
   auth.onAuthStateChanged(session, (user) => {
-    showProfile(user, () => auth.signOut(session));
+    showProfile(user, signOut);
     screen.hidden = Boolean(user);
     out.hidden = !user;
     out.textContent = user ? `Sign out (${user.email})` : '';
     // If the database is unreachable the music still works
-    if (user) syncUser(app, user, () => auth.signOut(session)).catch(() => {});
+    if (user) syncUser(app, user, signOut).catch(() => {});
   });
 }
 
