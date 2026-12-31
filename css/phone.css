@@ -214,3 +214,66 @@ body.no-track .player-bar, body.no-track .queue-drawer { display: none; }
 /* Shown while the owner has the app switched off */
 .off-screen { position: fixed; inset: 0; z-index: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 32px; text-align: center; background: #000; color: #fff; }
 .off-screen p { max-width: 320px; color: #a1a1a8; }
+
+/* Full-screen player: artwork to the edges, details underneath */
+.np-lyric-line, .np-extra, .np-more { display: none; }
+@media (max-width: 820px) {
+  body.player-open .queue-drawer { padding: 0 0 262px; }
+  body.player-open .queue-drawer::before { filter: blur(56px) brightness(0.55) saturate(1.7); }
+  body.player-open .drawer-header {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 5; border: 0; background: none;
+    justify-content: center; padding: 10px;
+  }
+  body.player-open .drawer-tabs { display: none; }
+  body.player-open .queue-drawer:has(#drawer-queue-tab:not([hidden])) .drawer-header { position: static; justify-content: space-between; }
+  body.player-open .queue-drawer:has(#drawer-queue-tab:not([hidden])) .drawer-tabs { display: flex; }
+  body.player-open #queue-close-btn { width: 56px; height: 20px; min-width: 0; padding: 0; background: none; }
+  body.player-open #queue-close-btn svg { display: none; }
+  body.player-open #queue-close-btn::after { content: ''; display: block; width: 44px; height: 5px; margin: 0 auto; border-radius: 3px; background: rgba(255, 255, 255, 0.5); }
+  body.player-open #drawer-now-tab { padding: 0; gap: 0; }
+  body.player-open #drawer-now-tab > * { flex: none; }
+  body.player-open .np-hero-art, body.player-open .np-hero-art[src*="ytimg"] {
+    display: block; width: 100%; max-width: none; height: auto; margin: 0; border-radius: 0; box-shadow: none;
+    aspect-ratio: 1 / 1; object-fit: cover;
+    -webkit-mask-image: linear-gradient(#000 72%, transparent); mask-image: linear-gradient(#000 72%, transparent);
+  }
+  /* Video pictures are wide: keep more of them by using a flatter box */
+  body.player-open .np-hero-art.is-video { aspect-ratio: 6 / 5; }
+  body.player-open .np-meta-row { display: flex; align-items: center; gap: 12px; margin: 8px 0 0; padding: 0 24px; }
+  body.player-open .np-meta-row > div { flex: 1; min-width: 0; }
+  body.player-open .np-title, body.player-open .np-artist { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.player-open .np-title { font-size: 20px; }
+  body.player-open .np-meta-row .icon-btn { display: inline-flex; flex: none; width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); }
+  body.player-open .np-actions { display: none; padding: 0 24px; }
+  body.player-open .queue-drawer.show-actions .np-actions { display: flex; }
+  body.player-open .np-lyric-line {
+    display: block; margin: 0; padding: 22px 24px 8px; border: 0; background: none; text-align: left;
+    color: rgba(255, 255, 255, 0.6); font: 600 15px/1.4 inherit;
+  }
+  body.player-open .np-lyric-line[hidden] { display: none; }
+  body.player-open .drawer-viz-card, body.player-open .drawer-card { display: none; }
+  body.player-open .queue-drawer.lyrics-mode .np-hero-art { display: none; }
+  body.player-open .queue-drawer.lyrics-mode .np-meta-row { padding-top: 44px; }
+  body.player-open .queue-drawer.lyrics-mode #drawer-lyrics:not([hidden]) { display: block; margin: 0; padding: 0 24px; background: none; border: 0; }
+  body.player-open .queue-drawer.lyrics-mode #drawer-lyrics .drawer-card-head { display: none; }
+  body.player-open .queue-drawer.lyrics-mode .lyrics-body { max-height: 46vh; font-size: 20px; }
+
+  /* Controls: progress, big buttons, volume, bottom row */
+  body.player-open .player-bar { height: 262px; justify-content: flex-end; padding: 0 24px 18px; gap: 10px; }
+  body.player-open .player-center { gap: 6px; }
+  body.player-open .seek-row { display: grid; grid-template-columns: 1fr 1fr; row-gap: 2px; }
+  body.player-open .seek-row .range-wrap { grid-row: 1; grid-column: 1 / -1; }
+  body.player-open #current-time { grid-row: 2; grid-column: 1; text-align: left; }
+  body.player-open #total-time { grid-row: 2; grid-column: 2; text-align: right; }
+  body.player-open .transport-controls { justify-content: center; gap: 52px; }
+  body.player-open .transport-controls #shuffle-btn, body.player-open .transport-controls #repeat-btn { display: none; }
+  body.player-open #play-pause-btn { background: none; color: #fff; box-shadow: none; }
+  body.player-open #play-pause-btn svg { width: 46px; height: 46px; }
+  body.player-open .np-extra { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+  .np-volume { display: flex; align-items: center; gap: 10px; color: rgba(255, 255, 255, 0.6); }
+  .np-volume svg { width: 16px; height: 16px; flex: none; }
+  .np-volume input { flex: 1; min-width: 0; height: 24px; accent-color: #fff; }
+  .np-dock { display: flex; justify-content: space-around; }
+  .np-dock button { width: 48px; height: 48px; border: 0; border-radius: 50%; background: none; color: rgba(255, 255, 255, 0.7); display: grid; place-items: center; cursor: pointer; }
+  .np-dock button.is-on { background: rgba(255, 255, 255, 0.16); color: #fff; }
+}
