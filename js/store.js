@@ -8,7 +8,7 @@ import { DEFAULT_YT_KEY } from './config.js';
 const STORAGE_KEY = 'sonora_player_state_v1';
 
 const DEFAULT_STATE = {
-  likedIds: ['synth-midnight-rain', 'synth-kyoto-espresso'],
+  likedIds: [], // a new install starts with no liked songs
   playlists: [
     {
       id: 'pl-late-night',
@@ -45,7 +45,9 @@ export function loadState() {
     return {
       ...structuredClone(DEFAULT_STATE),
       ...parsed,
-      likedIds: Array.isArray(parsed.likedIds) ? parsed.likedIds : DEFAULT_STATE.likedIds,
+      likedIds: Array.isArray(parsed.likedIds) && parsed.likedIds.join() !== 'synth-midnight-rain,synth-kyoto-espresso'
+        ? parsed.likedIds
+        : [],
       playlists: Array.isArray(parsed.playlists) ? parsed.playlists : DEFAULT_STATE.playlists,
       customTracks: Array.isArray(parsed.customTracks) ? parsed.customTracks : [],
       youtubeTracks: Array.isArray(parsed.youtubeTracks) ? parsed.youtubeTracks : [],
