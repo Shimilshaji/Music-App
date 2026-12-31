@@ -7,6 +7,8 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -36,8 +38,8 @@ jobs:
                   applicationId 'io.github.shimilshaji.sonaro'
                   minSdk 24
                   targetSdk 34
-                  versionCode 3
-                  versionName '1.2'
+                  versionCode ${{ github.run_number }}
+                  versionName '1.${{ github.run_number }}'
               }
               // The owner's key comes from GitHub secrets; without it only a debug build is made
               if (System.getenv('KEYSTORE_PASSWORD')) {
@@ -146,8 +148,9 @@ jobs:
                   "if(!window.__sonaro){window.__sonaro=1;var last='';setInterval(function(){"
                   + "var t=document.getElementById('player-title'),a=document.getElementById('player-artist');"
                   + "if(!t||!a)return;var p=document.body.classList.contains('is-playing');"
-                  + "var k=t.textContent+'|'+a.textContent+'|'+p;"
-                  + "if(k!==last){last=k;SonaroNative.update(t.textContent,a.textContent,p);}},1000);}";
+              + "var i=document.getElementById('player-art'),c=i?i.src:'';"
+                  + "var k=t.textContent+'|'+a.textContent+'|'+p+'|'+c;"
+                  + "if(k!==last){last=k;SonaroNative.update(t.textContent,a.textContent,p,c);}},1000);}";
 
               static void press(String buttonId) {
                   MainActivity m = current;
@@ -167,8 +170,40 @@ jobs:
                   s.setMediaPlaybackRequiresUserGesture(false);
                   web.addJavascriptInterface(new Object() {
                       @JavascriptInterface
-                      public void update(String title, String artist, boolean playing) {
-                          runOnUiThread(() -> PlayerService.show(MainActivity.this, title, artist, playing));
+                      public void update(String title, String artist, boolean playing, String art) {
+                          runOnUiThread(() -> PlayerService.show(MainActivity.this, title, artist, playing, art));
+                      }
+                      @JavascriptInterface
+                      public void notifyUpdate(int latest) {
+                          android.content.SharedPreferences seen = getSharedPreferences("updates", MODE_PRIVATE);
+                          if (seen.getInt("told", 0) >= latest) return;
+                          seen.edit().putInt("told", latest).apply();
+                          android.app.NotificationManager manager = getSystemService(android.app.NotificationManager.class);
+                          if (Build.VERSION.SDK_INT >= 26) {
+                              manager.createNotificationChannel(new android.app.NotificationChannel(
+                                  "updates", "App updates", android.app.NotificationManager.IMPORTANCE_HIGH));
+                          }
+                          // The address is fixed here, so the page cannot send people anywhere else
+                          Intent download = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                              "https://github.com/Shimilshaji/Music-App/releases/latest/download/Sonaro.apk"));
+                          android.app.Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                              ? new android.app.Notification.Builder(MainActivity.this, "updates")
+                              : new android.app.Notification.Builder(MainActivity.this);
+                          manager.notify(2, b.setSmallIcon(android.R.drawable.stat_sys_download_done)
+                              .setContentTitle("Sonaro update")
+                              .setContentText("A new version is ready. Tap to download.")
+                              .setContentIntent(android.app.PendingIntent.getActivity(MainActivity.this, 10, download,
+                                  android.app.PendingIntent.FLAG_IMMUTABLE))
+                              .setAutoCancel(true)
+                              .build());
+                      }
+                      @JavascriptInterface
+                      public int version() {
+                          try {
+                              return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                          } catch (PackageManager.NameNotFoundException e) {
+                              return 0;
+                          }
                       }
                       @JavascriptInterface
                       public void signIn() {
@@ -229,11 +264,15 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.content.pm.ServiceInfo;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
           import android.media.MediaMetadata;
           import android.media.session.MediaSession;
           import android.media.session.PlaybackState;
           import android.os.Build;
+          import android.os.Handler;
           import android.os.IBinder;
+          import android.os.Looper;
           import android.os.PowerManager;
 
           public class PlayerService extends Service {
@@ -242,11 +281,47 @@ jobs:
               private static String title = "Sonaro";
               private static String artist = "";
               private static boolean playing;
+              private static String coverUrl = "";
+              private static Bitmap cover;
 
               private MediaSession session;
               private PowerManager.WakeLock lock;
 
-              static void show(Context c, String newTitle, String newArtist, boolean isPlaying) {
+              /** Downloads the song's picture and redraws the notification with it. */
+              private static void loadCover(final String url) {
+                  if (url == null || url.equals(coverUrl)) return;
+                  coverUrl = url;
+                  cover = null;
+                  if (!url.startsWith("https://")) return;
+                  new Thread(() -> {
+                      try {
+                          java.net.URLConnection link = new java.net.URL(url).openConnection();
+                          link.setConnectTimeout(10000);
+                          link.setReadTimeout(10000);
+                          Bitmap b;
+                          try (java.io.InputStream in = link.getInputStream()) {
+                              b = BitmapFactory.decodeStream(in);
+                          }
+                          if (b == null) return;
+                          // YouTube's 4:3 pictures carry black bands above and below
+                          if (url.contains("ytimg") && b.getWidth() * 3 == b.getHeight() * 4) {
+                              int h = b.getWidth() * 9 / 16;
+                              b = Bitmap.createBitmap(b, 0, (b.getHeight() - h) / 2, b.getWidth(), h);
+                          }
+                          final Bitmap done = b;
+                          new Handler(Looper.getMainLooper()).post(() -> {
+                              if (!url.equals(coverUrl)) return;
+                              cover = done;
+                              if (running != null) running.refresh();
+                          });
+                      } catch (Exception ignored) {
+                          // No picture: the notification shows the song name only
+                      }
+                  }).start();
+              }
+
+              static void show(Context c, String newTitle, String newArtist, boolean isPlaying, String art) {
+                  loadCover(art);
                   title = newTitle;
                   artist = newArtist;
                   playing = isPlaying;
@@ -314,6 +389,7 @@ jobs:
                   session.setMetadata(new MediaMetadata.Builder()
                       .putString(MediaMetadata.METADATA_KEY_TITLE, title)
                       .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+                    .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover)
                       .build());
                   session.setPlaybackState(new PlaybackState.Builder()
                       .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
@@ -329,6 +405,7 @@ jobs:
                   return b.setSmallIcon(android.R.drawable.ic_media_play)
                       .setContentTitle(title)
                       .setContentText(artist)
+                    .setLargeIcon(cover)
                       .setContentIntent(open)
                       .setOngoing(playing)
                       .setOnlyAlertOnce(true)
@@ -387,3 +464,12 @@ jobs:
         with:
           name: Sonaro-APK
           path: out/Sonaro.apk
+      # A public download for the app's "Update" button; only builds signed with the owner's key
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_PASSWORD" ]; then
+            gh release create "v${{ github.run_number }}" out/Sonaro.apk --latest --title "Sonaro 1.${{ github.run_number }}" --notes "Android app" --target "$GITHUB_SHA"
+          fi
