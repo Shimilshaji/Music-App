@@ -43,8 +43,73 @@ async function start() {
   document.querySelector('.settings-list')?.appendChild(out);
 
   auth.onAuthStateChanged(session, (user) => {
+    showProfile(user, () => auth.signOut(session));
     screen.hidden = Boolean(user);
     out.hidden = !user;
     out.textContent = user ? `Sign out (${user.email})` : '';
   });
+}
+
+/** Puts the signed-in Google photo (or first letter) and name in the header profile icon. */
+function showProfile(user, signOut) {
+  const pill = document.querySelector('.profile-pill');
+  if (!pill) return;
+  const avatar = pill.querySelector('.profile-avatar');
+  const label = pill.querySelector('.profile-label');
+  const name = user?.displayName || user?.email || '';
+
+  pill.title = user ? `${name} (${user.email})` : 'Not signed in';
+  if (label) label.textContent = user ? name.split(' ')[0] : 'Free';
+  avatar.textContent = user ? name.charAt(0).toUpperCase() : 'S';
+
+  // Tapping the icon shows who is signed in
+  document.querySelector('.profile-card')?.remove();
+  pill.style.cursor = user ? 'pointer' : '';
+  pill.tabIndex = user ? 0 : -1;
+  pill.onclick = user ? () => toggleProfileCard(user, signOut) : null;
+  pill.onkeydown = (e) => { if (e.key === 'Enter') pill.click(); };
+
+  if (!user?.photoURL) return;
+
+  const photo = new Image();
+  photo.alt = '';
+  photo.referrerPolicy = 'no-referrer'; // Google refuses some photo requests that send a referrer
+  photo.onload = () => avatar.replaceChildren(photo); // on failure the letter stays
+  photo.src = user.photoURL;
+}
+
+function toggleProfileCard(user, signOut) {
+  const open = document.querySelector('.profile-card');
+  if (open) { open.remove(); return; }
+
+  const card = document.createElement('div');
+  card.className = 'profile-card';
+  card.innerHTML = `
+    <div class="profile-card-box" role="dialog" aria-label="Your account">
+      <span class="profile-avatar profile-card-photo" aria-hidden="true"></span>
+      <strong></strong>
+      <small></small>
+      <dl class="profile-card-taste"></dl>
+      <button type="button">Sign out</button>
+    </div>`;
+  // Text and photo are set as nodes, never as HTML, because they come from the account
+  card.querySelector('.profile-card-photo').append(
+    ...[...document.querySelector('.profile-pill .profile-avatar').childNodes].map((n) => n.cloneNode()));
+  const photo = card.querySelector('.profile-card-photo');
+  if (!photo.querySelector('img')) photo.textContent = (user.displayName || user.email).charAt(0).toUpperCase();
+  card.querySelector('strong').textContent = user.displayName || '';
+  card.querySelector('small').textContent = user.email || '';
+  // The languages and categories picked on this phone at first launch
+  let taste = {};
+  try { taste = JSON.parse(localStorage.getItem('sonaro_taste_v1')) || {}; } catch (_) {}
+  for (const [title, values] of [['Languages', taste.langs], ['Categories', taste.moods]]) {
+    const term = document.createElement('dt');
+    term.textContent = title;
+    const detail = document.createElement('dd');
+    detail.textContent = values?.length ? values.join(', ') : 'Not selected';
+    card.querySelector('dl').append(term, detail);
+  }
+  card.querySelector('button').addEventListener('click', () => { card.remove(); signOut(); });
+  card.addEventListener('click', (e) => { if (e.target === card) card.remove(); });
+  document.body.appendChild(card);
 }
