@@ -1075,7 +1075,7 @@ function bindViewEvents(container, collectionTracks) {
       ytSearchLoading = true;
       renderMain();
       try {
-        ytSearchResults = await searchYouTubeWithKey(ytSearchQuery, state.ytApiKey, 12);
+        ytSearchResults = await searchYouTubeWithKey(ytSearchQuery, state.ytApiKey, 12, selectedLanguage);
       } catch (err) {
         ytSearchError = err.message || 'YouTube search failed.';
       } finally {
@@ -1616,7 +1616,7 @@ function init() {
         ytSearchLoading = true;
         renderMain();
         try {
-          ytSearchResults = await searchYouTubeWithKey(q, state.ytApiKey, 16);
+          ytSearchResults = await searchYouTubeWithKey(q, state.ytApiKey, 16, selectedLanguage);
         } catch (err) {
           ytSearchError = err.message || 'YouTube search failed.';
         } finally {

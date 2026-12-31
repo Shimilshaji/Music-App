@@ -69,7 +69,24 @@ export async function fetchYouTubeMeta(videoId) {
   }
 }
 
-export async function searchYouTubeWithKey(query, apiKey, maxResults = 12) {
+// Each language: YouTube relevance code, and what gives it away in a title or channel name.
+const LANGUAGE_HINTS = {
+  Malayalam: { code: 'ml', mark: /malayalam|[\u0D00-\u0D7F]/i },
+  Tamil: { code: 'ta', mark: /tamil|[\u0B80-\u0BFF]/i },
+  Hindi: { code: 'hi', mark: /hindi|bollywood|[\u0900-\u097F]/i },
+  Telugu: { code: 'te', mark: /telugu|[\u0C00-\u0C7F]/i },
+  Kannada: { code: 'kn', mark: /kannada|[\u0C80-\u0CFF]/i },
+  English: { code: 'en', mark: /english/i },
+};
+
+// Drop results that name, or are written in, a different language from the selected one.
+export function matchesLanguage(text, language) {
+  const own = LANGUAGE_HINTS[language];
+  if (!own || own.mark.test(text)) return true;
+  return !Object.values(LANGUAGE_HINTS).some((other) => other !== own && other.mark.test(text));
+}
+
+export async function searchYouTubeWithKey(query, apiKey, maxResults = 12, language = 'All') {
   const key = String(apiKey || '').trim();
   const q = String(query || '').trim();
   if (!key) throw new Error('Add a YouTube Data API v3 key to search directly.');
@@ -82,13 +99,22 @@ export async function searchYouTubeWithKey(query, apiKey, maxResults = 12) {
     q,
     key,
   });
+  const hint = LANGUAGE_HINTS[language];
+  if (hint) {
+    if (!q.toLowerCase().includes(language.toLowerCase())) params.set('q', `${q} ${language} songs`);
+    params.set('relevanceLanguage', hint.code);
+    // Ask for extra results, since some are filtered out below (same quota cost).
+    params.set('maxResults', String(Math.min(maxResults * 2, 50)));
+  }
   const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params.toString()}`);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body?.error?.message || `YouTube API error (${res.status})`);
   }
   const data = await res.json();
-  return (data.items || []).map((item) => {
+  const items = (data.items || []).filter((item) =>
+    matchesLanguage(`${item.snippet?.title} ${item.snippet?.channelTitle}`, language));
+  return items.slice(0, maxResults).map((item) => {
     const vid = item.id?.videoId;
     return {
       id: `yt-${vid}`,
@@ -112,7 +138,7 @@ export async function fetchYouTubeLanguageSongs(language, mood = '', apiKey = ''
   const qParts = [lang === 'All' ? 'top' : lang];
   if (mood && mood !== 'All') qParts.push(mood);
   qParts.push('latest songs');
-  return searchYouTubeWithKey(qParts.join(' '), apiKey, maxResults);
+  return searchYouTubeWithKey(qParts.join(' '), apiKey, maxResults, lang);
 }
 
 export function loadYouTubeIframeApi() {
