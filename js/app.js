@@ -9,6 +9,8 @@ import { AudioEngine, EQ_BANDS, EQ_PRESETS } from './audio-engine.js';
 import { fetchTrendingOnlineTracks, searchOnlineTracks, searchLiveRadioStations, fetchLanguageFullTracks } from './online-api.js';
 import { Visualizer } from './visualizer.js';
 import { loadState, saveState } from './store.js';
+import { showLyrics, syncLyrics } from './lyrics.js';
+import { askPreferences, fetchForYou, recordPlay } from './foryou.js';
 import { parseYouTubeUrl, fetchYouTubeMeta, getYouTubeThumb, searchYouTubeWithKey, fetchYouTubeLanguageSongs } from './youtube-engine.js';
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
@@ -111,9 +113,20 @@ function getGreeting() {
   return 'Good evening';
 }
 
+let forYouTracks = [];
+
+async function loadForYou() {
+  try {
+    forYouTracks = await fetchForYou(state.ytApiKey);
+  } catch (_) {
+    forYouTracks = []; // suggestions are optional; search still shows any API error
+  }
+  if (currentView === 'home') renderMain();
+}
+
 function allKnownTracks() {
   const map = new Map();
-  for (const list of [SYNTH_TRACKS, state.customTracks, state.youtubeTracks, ytSearchResults, langYtTracks, langTracks, langRadio, localTracks, onlineTracks, CURATED_RADIO_PRESETS, radioStations, queue]) {
+  for (const list of [SYNTH_TRACKS, state.customTracks, state.youtubeTracks, ytSearchResults, langYtTracks, langTracks, langRadio, localTracks, onlineTracks, CURATED_RADIO_PRESETS, radioStations, queue, forYouTracks]) {
     for (const t of list) {
       if (t && t.id && !map.has(t.id)) map.set(t.id, t);
     }
@@ -166,6 +179,8 @@ async function playTrack(track, newQueue = null) {
   // Record in recents
   state.recentIds = [track.id, ...state.recentIds.filter((id) => id !== track.id)].slice(0, 20);
   saveState(state);
+
+  recordPlay(track, selectedLanguage);
 
   updatePlayerUI();
   renderSidebar();
@@ -398,6 +413,7 @@ function navigate(view, playlistId = null, pushHistory = true) {
   renderSidebar();
   renderMain();
   closeMobileSidebar();
+  if (view === 'home') loadForYou();
 
   if (view === 'discover' && !onlineTracks.length && !onlineLoading) {
     loadOnlineTrending(onlineGenre);
@@ -663,6 +679,12 @@ function renderMain() {
             </div>`;
         }).join('')}
       </div>
+
+      ${forYouTracks.length ? `
+        <section aria-labelledby="sec-for-you">
+          <div class="section-header"><h2 id="sec-for-you">Suggested for you</h2></div>
+          <div class="track-grid">${forYouTracks.filter(matchesSearch).map(trackCardHTML).join('')}</div>
+        </section>` : ''}
 
       ${selectedLanguage !== 'All' && filteredYtLang.length ? `
         <section aria-labelledby="sec-lang-yt">
@@ -1188,11 +1210,12 @@ function renderDrawer() {
   const isYt = currentTrack.source === 'youtube';
   const ytShell = $('#yt-embed-shell');
   if (ytShell) ytShell.hidden = !isYt;
+  showLyrics(currentTrack);
   const npBox = $('#drawer-now-playing');
   const liked = isLiked(currentTrack.id);
   $('#drawer-now-playing').innerHTML = '';
   npBox.innerHTML = `
-    ${isYt ? '' : `<img class="np-hero-art" src="${esc(currentTrack.cover)}" alt="${esc(currentTrack.title)}" />`}
+    <img class="np-hero-art" src="${esc(currentTrack.cover)}" alt="${esc(currentTrack.title)}" />
     <div class="np-meta-row">
       <div style="min-width:0">
         <h2 class="np-title">${esc(currentTrack.title)}</h2>
@@ -1506,6 +1529,8 @@ function tickProgress() {
     const dur = engine.getDuration() || currentTrack.duration || 0;
     const isLive = Boolean(currentTrack.isLive);
     const pct = !isLive && dur > 0 ? Math.min(100, (cur / dur) * 100) : (isLive && engine.isPlaying() ? 100 : 0);
+
+    syncLyrics(cur, dur);
 
     $('#current-time').textContent = isLive ? 'LIVE' : fmtTime(cur);
     $('#total-time').textContent = isLive ? '∞' : fmtTime(dur);
@@ -1875,6 +1900,15 @@ function init() {
   if (selectedLanguage !== 'All') {
     loadLanguageFeed(selectedLanguage);
   }
+  loadForYou();
+  askPreferences((taste) => {
+    if (taste.langs[0]) {
+      state.language = taste.langs[0];
+      saveState(state);
+      loadLanguageFeed(taste.langs[0]);
+      loadForYou();
+    }
+  });
 }
 
 init();
