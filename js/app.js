@@ -10,7 +10,7 @@ import { fetchTrendingOnlineTracks, searchOnlineTracks, searchLiveRadioStations,
 import { Visualizer } from './visualizer.js';
 import { loadState, saveState } from './store.js';
 import { showLyrics, syncLyrics } from './lyrics.js';
-import { askPreferences, fetchForYou, recordPlay } from './foryou.js';
+import { askPreferences, fetchForYou, recordPlay, tasteQueries } from './foryou.js';
 import { parseYouTubeUrl, fetchYouTubeMeta, getYouTubeThumb, searchYouTubeWithKey, fetchYouTubeLanguageSongs } from './youtube-engine.js';
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 2];
@@ -28,11 +28,11 @@ const BROWSE_CATEGORIES = [
 
 const HOME_MOODS = ['All', 'Lo-Fi', 'Synthwave', 'Ambient', 'Jazz Hop', 'Focus', 'Chillout', 'Acoustic', 'Electronic'];
 const LANGUAGES = [
-  { id: 'Malayalam', label: 'മലയാളം' },
-  { id: 'Tamil', label: 'தமிழ்' },
-  { id: 'Hindi', label: 'हिन्दी' },
-  { id: 'Telugu', label: 'తెలుగు' },
-  { id: 'Kannada', label: 'ಕನ್ನಡ' },
+  { id: 'Malayalam', label: 'Malayalam' },
+  { id: 'Tamil', label: 'Tamil' },
+  { id: 'Hindi', label: 'Hindi' },
+  { id: 'Telugu', label: 'Telugu' },
+  { id: 'Kannada', label: 'Kannada' },
   { id: 'English', label: 'English' },
   { id: 'All', label: 'All Languages' },
 ];
@@ -181,7 +181,8 @@ async function playTrack(track, newQueue = null) {
   state.recentIds = [track.id, ...state.recentIds.filter((id) => id !== track.id)].slice(0, 20);
   // Local files cannot be reopened later, so they are not kept.
   if (track.source !== 'local') {
-    state.recentTracks = [track, ...(state.recentTracks || []).filter((t) => t.id !== track.id)].slice(0, 20);
+    const lang = track.lang || (selectedLanguage === 'All' ? '' : selectedLanguage);
+      state.recentTracks = [{ ...track, lang }, ...(state.recentTracks || []).filter((t) => t.id !== track.id)].slice(0, 40);
   }
   saveState(state);
 
@@ -455,6 +456,27 @@ function navigate(view, playlistId = null, pushHistory = true) {
   }
 }
 
+// YouTube allows only about 100 searches a day for the whole app, so trending lists are kept for 12 hours.
+const TRENDING_KEY = 'sonaro_trending_v1';
+async function trendingSongs(lang, mood) {
+  let cache = {};
+  try { cache = JSON.parse(localStorage.getItem(TRENDING_KEY)) || {}; } catch (_) {}
+  const key = `${lang}|${mood}`;
+  if (cache[key] && Date.now() - cache[key].at < 12 * 60 * 60 * 1000) return cache[key].tracks;
+  try {
+    const tracks = await fetchYouTubeLanguageSongs(lang, mood, state.ytApiKey, 18);
+    if (tracks.length) {
+      cache[key] = { at: Date.now(), tracks };
+      try { localStorage.setItem(TRENDING_KEY, JSON.stringify(cache)); } catch (_) {}
+    }
+    return tracks;
+  } catch (err) {
+    if (cache[key]) return cache[key].tracks; // an older list is better than none
+    if (/quota/i.test(err.message)) return [];
+    throw err;
+  }
+}
+
 async function loadLanguageFeed(lang = selectedLanguage) {
   selectedLanguage = lang;
   state.language = lang;
@@ -476,7 +498,7 @@ async function loadLanguageFeed(lang = selectedLanguage) {
       searchLiveRadioStations(lang, '', 10),
     ];
     if (state.ytApiKey) {
-      tasks.push(fetchYouTubeLanguageSongs(lang, homeMood === 'All' ? '' : homeMood, state.ytApiKey, 12));
+      tasks.push(trendingSongs(lang, homeMood === 'All' ? '' : homeMood));
     }
     const [songs, stations, ytSongs] = await Promise.allSettled(tasks);
     langTracks = songs.status === 'fulfilled' ? songs.value : [];
@@ -684,7 +706,12 @@ function renderMain() {
   if (currentView === 'home') {
     const filteredLangTracks = langTracks.filter(matchesSearch);
     const filteredYtLang = langYtTracks.filter(matchesSearch);
-    const quickPicks = (filteredYtLang.length ? filteredYtLang : (langRadio.length ? langRadio : filteredLangTracks)).slice(0, 6);
+    const oneLang = selectedLanguage !== 'All';
+    // With a language chosen, the page leads with its trending songs (free streams if YouTube gave none)
+    const trending = filteredYtLang.length ? filteredYtLang : filteredLangTracks;
+    const quickPicks = oneLang ? trending.slice(0, 6) : filteredLangTracks.slice(0, 6);
+    const recent = (state.recentTracks || []).filter((t) => (!oneLang || t.lang === selectedLanguage) && matchesSearch(t)).slice(0, 10);
+    const forYou = !oneLang || tasteQueries().lang === selectedLanguage ? forYouTracks.filter(matchesSearch) : [];
     const activeLangLabel = LANGUAGES.find((l) => l.id === selectedLanguage)?.label || selectedLanguage;
     main.innerHTML = `
       ${noticeHTML}
@@ -698,6 +725,10 @@ function renderMain() {
       </div>
 
       <h1 class="greeting-title">${getGreeting()}${selectedLanguage !== 'All' ? ` · ${esc(activeLangLabel)}` : ''}</h1>
+
+      ${oneLang ? `<div class="section-header"><h2>${filteredYtLang.length ? 'Trending ' : ''}${esc(selectedLanguage)} Songs</h2>${trending.length ? `<button class="btn-link" id="${filteredYtLang.length ? 'play-all-yt-lang-btn' : 'play-all-lang-btn'}">Play all</button>` : ''}</div>` : ''}
+      ${oneLang && langLoading ? `<div class="state-card" style="margin-bottom:24px"><div class="spinner"></div><p>Loading trending ${esc(selectedLanguage)} songs...</p></div>` : ''}
+      ${oneLang && !langLoading && langError ? `<div class="inline-notice"><span>${esc(langError)}</span><button class="btn-link" id="retry-lang-btn">Retry</button></div>` : ''}
 
       <div class="quick-grid">
         ${quickPicks.map((t) => {
@@ -714,49 +745,43 @@ function renderMain() {
         }).join('')}
       </div>
 
-      ${(state.recentTracks || []).filter(matchesSearch).length ? `
+      ${recent.length ? `
         <section aria-labelledby="sec-recent">
-          <div class="section-header"><h2 id="sec-recent">Recently played</h2></div>
-          <div class="track-grid">${state.recentTracks.filter(matchesSearch).slice(0, 10).map(trackCardHTML).join('')}</div>
+          <div class="section-header"><h2 id="sec-recent">${oneLang ? `Recently played in ${esc(selectedLanguage)}` : 'Recently played'}</h2></div>
+          <div class="track-grid">${recent.map(trackCardHTML).join('')}</div>
         </section>` : ''}
 
-      ${forYouTracks.length ? `
+      ${oneLang && trending.length > 6 ? `
+        <section aria-labelledby="sec-lang-yt">
+          <div class="section-header"><h2 id="sec-lang-yt">${filteredYtLang.length ? 'More trending' : 'More songs'}</h2></div>
+          <div class="track-grid">${trending.slice(6).map(trackCardHTML).join('')}</div>
+        </section>` : ''}
+
+      ${forYou.length ? `
         <section aria-labelledby="sec-for-you">
           <div class="section-header"><h2 id="sec-for-you">Suggested for you</h2></div>
-          <div class="track-grid">${forYouTracks.filter(matchesSearch).map(trackCardHTML).join('')}</div>
+          <div class="track-grid">${forYou.map(trackCardHTML).join('')}</div>
         </section>` : ''}
 
-      ${selectedLanguage !== 'All' && filteredYtLang.length ? `
-        <section aria-labelledby="sec-lang-yt">
-          <div class="section-header">
-            <h2 id="sec-lang-yt">Latest ${esc(selectedLanguage)} Songs</h2>
-            <button class="btn-link" id="play-all-yt-lang-btn">Play all</button>
-          </div>
-          <div class="track-grid">${filteredYtLang.map(trackCardHTML).join('')}</div>
-        </section>` : ''}
-
-      ${selectedLanguage !== 'All' ? `
-        ${langRadio.length ? `
-          <section aria-labelledby="sec-lang-radio">
-            <div class="section-header">
-              <h2 id="sec-lang-radio">${esc(selectedLanguage)} Live Radio (Full · 24×7 Free)</h2>
-              <button class="btn-link" data-nav="radio">See all</button>
-            </div>
-            <div class="track-grid">
-              ${langRadio.slice(0, 8).map(trackCardHTML).join('')}
-            </div>
-          </section>` : ''}
-
+      ${oneLang && filteredYtLang.length && filteredLangTracks.length ? `
         <section aria-labelledby="sec-lang-songs">
           <div class="section-header">
             <h2 id="sec-lang-songs">${esc(selectedLanguage)} Full Tracks · Free Streaming</h2>
             <button class="btn-link" id="play-all-lang-btn">Play all</button>
           </div>
-          ${langLoading ? `<div class="state-card" style="margin-bottom:24px"><div class="spinner"></div><p>Loading full-length ${esc(selectedLanguage)} tracks &amp; live radio...</p></div>` : ''}
-          ${!langLoading && langError ? `<div class="inline-notice"><span>${esc(langError)}</span><button class="btn-link" id="retry-lang-btn">Retry</button></div>` : ''}
-          ${!langLoading && filteredLangTracks.length ? `<div class="track-grid">${filteredLangTracks.map(trackCardHTML).join('')}</div>` : ''}
+          <div class="track-grid">${filteredLangTracks.map(trackCardHTML).join('')}</div>
         </section>` : ''}
 
+      ${oneLang && langRadio.length ? `
+        <section aria-labelledby="sec-lang-radio">
+          <div class="section-header">
+            <h2 id="sec-lang-radio">${esc(selectedLanguage)} Live Radio</h2>
+            <button class="btn-link" data-nav="radio">See all</button>
+          </div>
+          <div class="track-grid">${langRadio.slice(0, 8).map(trackCardHTML).join('')}</div>
+        </section>` : ''}
+
+      ${!oneLang ? `
       <section aria-labelledby="sec-live-radio">
         <div class="section-header">
           <h2 id="sec-live-radio">Global Live Radio Stations</h2>
@@ -765,7 +790,7 @@ function renderMain() {
         <div class="track-grid">
           ${CURATED_RADIO_PRESETS.map(trackCardHTML).join('')}
         </div>
-      </section>`;
+      </section>` : ''}`;
     bindViewEvents(main, [...filteredYtLang, ...langRadio, ...filteredLangTracks]);
     return;
   }

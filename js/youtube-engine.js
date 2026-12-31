@@ -137,7 +137,7 @@ export async function fetchYouTubeLanguageSongs(language, mood = '', apiKey = ''
   const lang = String(language || 'Malayalam').trim();
   const qParts = [lang === 'All' ? 'top' : lang];
   if (mood && mood !== 'All') qParts.push(mood);
-  qParts.push('latest songs');
+  qParts.push('trending songs');
   return searchYouTubeWithKey(qParts.join(' '), apiKey, maxResults, lang);
 }
 
