@@ -127,3 +127,18 @@
   flex: 1 1 0; min-width: 72px; padding: 10px 6px; border: 0; border-radius: 999px; white-space: nowrap;
   background: rgba(255, 255, 255, 0.1); color: #fff; font: 600 13px/1.2 inherit; cursor: pointer;
 }
+
+/* Settings list */
+.settings-list { display: flex; flex-direction: column; gap: 8px; }
+.settings-list button {
+  text-align: left; padding: 14px 16px; border: 0; border-radius: 14px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.08); color: #fff; font: 600 15px/1.2 inherit;
+}
+
+/* Nothing to show in the player until a song has been chosen */
+body.no-track .player-bar, body.no-track .queue-drawer { display: none; }
+
+@media (max-width: 820px) {
+  /* A phone has no keyboard */
+  #shortcuts-btn, .settings-list [data-open="shortcuts-btn"] { display: none; }
+}
