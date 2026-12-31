@@ -9,24 +9,12 @@ const STORAGE_KEY = 'sonora_player_state_v1';
 
 const DEFAULT_STATE = {
   likedIds: [], // a new install starts with no liked songs
-  playlists: [
-    {
-      id: 'pl-late-night',
-      name: 'Late Night Focus',
-      description: 'Warm lo-fi, jazz hop, and deep ambient picks.',
-      trackIds: ['synth-midnight-rain', 'synth-kyoto-espresso', 'synth-solar-drift', 'synth-cloud-cathedral'],
-    },
-    {
-      id: 'pl-night-drive',
-      name: 'Midnight Drive',
-      description: 'Synthwave, chillout, and nocturnal electronic energy.',
-      trackIds: ['synth-neon-overdrive', 'synth-velvet-horizon', 'synth-starlight-transit'],
-    },
-  ],
+  playlists: [{ id: 'pl-my', name: 'My Playlist', description: 'Your own songs.', trackIds: [] }],
   customTracks: [], // persisted user-added stream URLs (not local File blob URLs)
   youtubeTracks: [], // persisted user-added YouTube videos / playlists
   ytApiKey: DEFAULT_YT_KEY, // optional user-provided YouTube Data API v3 key for direct search
-  recentIds: ['synth-midnight-rain'],
+  recentIds: [],
+  savedTracks: {}, // liked and playlist songs
   theme: 'spotify',
   language: 'Malayalam',
   volume: 0.8,
@@ -48,7 +36,11 @@ export function loadState() {
       likedIds: Array.isArray(parsed.likedIds) && parsed.likedIds.join() !== 'synth-midnight-rain,synth-kyoto-espresso'
         ? parsed.likedIds
         : [],
-      playlists: Array.isArray(parsed.playlists) ? parsed.playlists : DEFAULT_STATE.playlists,
+      // Older versions came with two demo playlists; drop them unless songs were added.
+      playlists: Array.isArray(parsed.playlists)
+        ? parsed.playlists.filter((p) => !(['pl-late-night', 'pl-night-drive'].includes(p.id)
+          && p.trackIds.every((id) => id.startsWith('synth-'))))
+        : DEFAULT_STATE.playlists,
       customTracks: Array.isArray(parsed.customTracks) ? parsed.customTracks : [],
       youtubeTracks: Array.isArray(parsed.youtubeTracks) ? parsed.youtubeTracks : [],
       ytApiKey: parsed.ytApiKey || DEFAULT_YT_KEY,
@@ -72,6 +64,7 @@ export function saveState(state) {
       ytApiKey: state.ytApiKey === DEFAULT_YT_KEY ? '' : state.ytApiKey,
       recentIds: state.recentIds.slice(0, 20),
       recentTracks: (state.recentTracks || []).slice(0, 20),
+      savedTracks: state.savedTracks,
       theme: state.theme,
       language: state.language,
       volume: state.volume,

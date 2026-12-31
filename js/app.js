@@ -4,7 +4,7 @@
  * live radio, local file import, 5-band EQ, visualizer, and shortcuts.
  */
 
-import { SYNTH_TRACKS, CURATED_RADIO_PRESETS, makeCoverSvg } from './synth-tracks.js';
+import { CURATED_RADIO_PRESETS, makeCoverSvg } from './synth-tracks.js';
 import { AudioEngine, EQ_BANDS, EQ_PRESETS } from './audio-engine.js';
 import { fetchTrendingOnlineTracks, searchOnlineTracks, searchLiveRadioStations, fetchLanguageFullTracks } from './online-api.js';
 import { Visualizer } from './visualizer.js';
@@ -76,8 +76,8 @@ let homeMood = 'All';
 let searchFilter = '';
 let libFilter = 'all';
 
-let queue = [...SYNTH_TRACKS];
-let currentTrack = SYNTH_TRACKS[0];
+let queue = [];
+let currentTrack = null;
 let extendingQueue = false;
 let hasStartedOnce = false;
 let isSeeking = false;
@@ -127,7 +127,7 @@ async function loadForYou() {
 
 function allKnownTracks() {
   const map = new Map();
-  for (const list of [SYNTH_TRACKS, state.customTracks, state.youtubeTracks, ytSearchResults, langYtTracks, langTracks, langRadio, localTracks, onlineTracks, CURATED_RADIO_PRESETS, radioStations, queue, forYouTracks, state.recentTracks || []]) {
+  for (const list of [Object.values(state.savedTracks || {}), state.customTracks, state.youtubeTracks, ytSearchResults, langYtTracks, langTracks, langRadio, localTracks, onlineTracks, CURATED_RADIO_PRESETS, radioStations, queue, forYouTracks, state.recentTracks || []]) {
     for (const t of list) {
       if (t && t.id && !map.has(t.id)) map.set(t.id, t);
     }
@@ -280,7 +280,13 @@ function playPrev() {
   playTrack(queue[prevIdx]);
 }
 
+function rememberTrack(id) {
+  const t = findTrackById(id);
+  if (t && t.source !== 'local') state.savedTracks = { ...state.savedTracks, [id]: t };
+}
+
 function toggleLike(id) {
+  rememberTrack(id);
   if (!id) return;
   const idx = state.likedIds.indexOf(id);
   if (idx >= 0) {
@@ -366,6 +372,7 @@ function updateModeButtons() {
 }
 
 function updatePlayerUI() {
+  document.body.classList.toggle('no-track', !currentTrack);
   if (!currentTrack) return;
   $('#player-art').src = currentTrack.cover;
   $('#player-title').textContent = currentTrack.title;
@@ -675,10 +682,9 @@ function renderMain() {
   const noticeHTML = pendingNotice ? `<div class="inline-notice"><span>${esc(pendingNotice)}</span><button class="btn-link" id="dismiss-notice">Dismiss</button></div>` : '';
 
   if (currentView === 'home') {
-    const filteredSynth = SYNTH_TRACKS.filter((t) => (homeMood === 'All' || t.genre === homeMood) && matchesSearch(t));
     const filteredLangTracks = langTracks.filter(matchesSearch);
     const filteredYtLang = langYtTracks.filter(matchesSearch);
-    const quickPicks = (filteredYtLang.length ? filteredYtLang : (langRadio.length ? langRadio : (filteredLangTracks.length ? filteredLangTracks : SYNTH_TRACKS))).slice(0, 6);
+    const quickPicks = (filteredYtLang.length ? filteredYtLang : (langRadio.length ? langRadio : filteredLangTracks)).slice(0, 6);
     const activeLangLabel = LANGUAGES.find((l) => l.id === selectedLanguage)?.label || selectedLanguage;
     main.innerHTML = `
       ${noticeHTML}
@@ -751,16 +757,6 @@ function renderMain() {
           ${!langLoading && filteredLangTracks.length ? `<div class="track-grid">${filteredLangTracks.map(trackCardHTML).join('')}</div>` : ''}
         </section>` : ''}
 
-      <section aria-labelledby="sec-made-for-you">
-        <div class="section-header">
-          <h2 id="sec-made-for-you">Made For You · Instant Offline Tracks</h2>
-          <button class="btn-link" data-action="play-all-synth">Play all</button>
-        </div>
-        <div class="track-grid">
-          ${filteredSynth.length ? filteredSynth.map(trackCardHTML).join('') : `<div class="state-card"><h3>No matching tracks</h3><p>Try clearing your filter or search online for more free music.</p><button class="btn btn-accent" data-nav="discover">Search Online Free</button></div>`}
-        </div>
-      </section>
-
       <section aria-labelledby="sec-live-radio">
         <div class="section-header">
           <h2 id="sec-live-radio">Global Live Radio Stations</h2>
@@ -770,7 +766,7 @@ function renderMain() {
           ${CURATED_RADIO_PRESETS.map(trackCardHTML).join('')}
         </div>
       </section>`;
-    bindViewEvents(main, [...filteredYtLang, ...langRadio, ...filteredLangTracks, ...filteredSynth]);
+    bindViewEvents(main, [...filteredYtLang, ...langRadio, ...filteredLangTracks]);
     return;
   }
 
@@ -1030,8 +1026,6 @@ function bindViewEvents(container, collectionTracks) {
     });
   }
 
-  const playAllSynth = $('[data-action="play-all-synth"]', container);
-  if (playAllSynth) playAllSynth.addEventListener('click', () => playTrack(SYNTH_TRACKS[0], SYNTH_TRACKS));
 
   const playCol = $('#play-collection-btn', container);
   if (playCol) playCol.addEventListener('click', () => { if (collectionTracks.length) playTrack(collectionTracks[0], collectionTracks); });
@@ -1415,6 +1409,7 @@ function openAddToPlaylist(trackId) {
       toast(`Removed from ${pl.name}`);
     } else {
       pl.trackIds.push(trackId);
+      rememberTrack(trackId);
       toast(`Added to ${pl.name}`);
     }
     saveState(state);
@@ -1542,6 +1537,8 @@ function init() {
   engine.setEqAll(state.eqGains);
 
   engine.onEnded = () => playNext(true);
+
+  updatePlayerUI();
 
   // Continue with the last song
   if (state.recentTracks?.length) {
