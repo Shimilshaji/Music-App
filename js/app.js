@@ -1432,79 +1432,6 @@ function setSleepTimer(minutes) {
   closeModal('sleep-modal');
 }
 
-let adminUnlocked = false;
-
-async function sha256(str) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function openAdminModePrompt() {
-  if (adminUnlocked) {
-    adminUnlocked = false;
-    toast('Admin mode locked');
-    renderSidebar();
-    return;
-  }
-  const savedHash = localStorage.getItem('sonaro_admin_pin_hash');
-  if (!savedHash) {
-    const newPin = prompt('Create your personal Admin PIN (stored locally in this browser only):');
-    if (!newPin || newPin.trim().length < 4) {
-      toast('PIN must be at least 4 characters.');
-      return;
-    }
-    const hash = await sha256(newPin.trim());
-    localStorage.setItem('sonaro_admin_pin_hash', hash);
-    adminUnlocked = true;
-    toast('Admin mode unlocked on this browser');
-    openAdminUploadPanel();
-    return;
-  }
-  const entered = prompt('Enter Admin PIN to access owner tools:');
-  if (!entered) return;
-  const hash = await sha256(entered.trim());
-  if (hash === savedHash) {
-    adminUnlocked = true;
-    toast('Admin mode unlocked');
-    openAdminUploadPanel();
-  } else {
-    toast('Incorrect Admin PIN');
-  }
-}
-
-function openAdminUploadPanel() {
-  const choice = prompt('Owner Admin Tools\n\n1 = Import local audio (this device only)\n2 = Add stream URL\n3 = Set / update API key\n4 = Lock Admin Mode', '1');
-  if (choice === '1') {
-    let fi = $('#admin-file-input');
-    if (!fi) {
-      fi = document.createElement('input');
-      fi.id = 'admin-file-input';
-      fi.type = 'file';
-      fi.accept = 'audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.webm';
-      fi.multiple = true;
-      fi.hidden = true;
-      fi.addEventListener('change', (e) => {
-        handleFiles(e.target.files);
-        e.target.value = '';
-      });
-      document.body.appendChild(fi);
-    }
-    fi.click();
-  } else if (choice === '2') {
-    openModal('url-modal');
-  } else if (choice === '3') {
-    const key = prompt('Enter YouTube Data API v3 key (stored only in this browser):', state.ytApiKey || '');
-    if (key !== null) {
-      state.ytApiKey = key.trim();
-      saveState(state);
-      toast(state.ytApiKey ? 'API key saved — loading songs!' : 'API key cleared');
-      loadLanguageFeed(selectedLanguage);
-    }
-  } else if (choice === '4') {
-    adminUnlocked = false;
-    toast('Admin mode locked');
-  }
-}
 
 function closeMobileSidebar() {
   $('#sidebar').classList.remove('is-open');
@@ -1845,28 +1772,8 @@ function init() {
 
   // File Import & Drag-and-Drop intentionally disabled (streaming-only app)
 
-  const sPill = $('.profile-pill');
-  if (sPill) {
-    let taps = 0;
-    let tapTimer = null;
-    sPill.addEventListener('click', () => {
-      taps++;
-      clearTimeout(tapTimer);
-      tapTimer = setTimeout(() => { taps = 0; }, 1200);
-      if (taps >= 5) {
-        taps = 0;
-        openAdminModePrompt();
-      }
-    });
-  }
-
   // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
-      e.preventDefault();
-      openAdminModePrompt();
-      return;
-    }
     if (e.key === 'Escape') {
       $$('.modal-backdrop').forEach((m) => { m.hidden = true; });
       toggleFullscreen(false);
