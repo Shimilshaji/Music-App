@@ -36,11 +36,27 @@ jobs:
                   applicationId 'io.github.shimilshaji.sonaro'
                   minSdk 24
                   targetSdk 34
-                  versionCode 2
-                  versionName '1.1'
+                  versionCode 3
+                  versionName '1.2'
+              }
+              // The owner's key comes from GitHub secrets; without it only a debug build is made
+              if (System.getenv('KEYSTORE_PASSWORD')) {
+                  signingConfigs {
+                      release {
+                          storeFile file('sonaro.p12')
+                          storeType 'PKCS12'
+                          storePassword System.getenv('KEYSTORE_PASSWORD')
+                          keyAlias 'sonaro'
+                          keyPassword System.getenv('KEYSTORE_PASSWORD')
+                      }
+                  }
+                  buildTypes { release { signingConfig signingConfigs.release } }
               }
           }
+          dependencies { implementation 'com.google.android.gms:play-services-auth:21.2.0' }
           END
+
+          echo 'android.useAndroidX=true' > android/gradle.properties
 
           cat > android/app/src/main/AndroidManifest.xml <<'END'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -81,10 +97,40 @@ jobs:
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
+          import com.google.android.gms.auth.api.signin.GoogleSignIn;
+          import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+          import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+          import com.google.android.gms.common.api.ApiException;
+
+          import org.json.JSONObject;
 
           public class MainActivity extends Activity {
               private static MainActivity current;
               private WebView web;
+              private static final int SIGN_IN = 2;
+              /** Public id of the Firebase web client; Firebase accepts Google tokens issued for it. */
+              private static final String WEB_CLIENT_ID =
+                  "250954595440-a5o83d3g2ef91eusakihpmlgrt32p9ah.apps.googleusercontent.com";
+
+              private GoogleSignInClient google() {
+                  return GoogleSignIn.getClient(this, new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                      .requestIdToken(WEB_CLIENT_ID).requestEmail().build());
+              }
+
+              /** Hands the result of the Google account chooser back to the page. */
+              @Override
+              protected void onActivityResult(int request, int result, Intent data) {
+                  super.onActivityResult(request, result, data);
+                  if (request != SIGN_IN) return;
+                  String args;
+                  try {
+                      args = JSONObject.quote(GoogleSignIn.getSignedInAccountFromIntent(data)
+                          .getResult(ApiException.class).getIdToken()) + ",0";
+                  } catch (ApiException e) {
+                      args = "null," + e.getStatusCode();
+                  }
+                  web.evaluateJavascript("window.sonaroGoogle&&window.sonaroGoogle(" + args + ")", null);
+              }
 
               /** Keeps the page running as visible after the app is left or the screen is locked. */
               static class PlayerWebView extends WebView {
@@ -123,6 +169,14 @@ jobs:
                       @JavascriptInterface
                       public void update(String title, String artist, boolean playing) {
                           runOnUiThread(() -> PlayerService.show(MainActivity.this, title, artist, playing));
+                      }
+                      @JavascriptInterface
+                      public void signIn() {
+                          runOnUiThread(() -> startActivityForResult(google().getSignInIntent(), SIGN_IN));
+                      }
+                      @JavascriptInterface
+                      public void signOut() {
+                          runOnUiThread(() -> google().signOut());
                       }
                   }, "SonaroNative");
                   web.setWebChromeClient(new WebChromeClient());
@@ -308,8 +362,22 @@ jobs:
               }
           }
           END
-      - run: gradle -p android assembleDebug
+      - name: Build
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          mkdir out
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/sonaro.p12
+            gradle -p android assembleRelease
+            cp android/app/build/outputs/apk/release/app-release.apk out/Sonaro.apk
+          else
+            echo '::warning::Signing secrets are missing, so this is a debug build.'
+            gradle -p android assembleDebug
+            cp android/app/build/outputs/apk/debug/app-debug.apk out/Sonaro.apk
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Sonaro-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: out/Sonaro.apk
