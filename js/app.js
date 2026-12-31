@@ -166,6 +166,7 @@ function announce(msg) {
 // ============================================================================
 
 async function playTrack(track, newQueue = null) {
+  if (document.body.classList.contains('app-off')) return;
   if (!track) return;
   if (Array.isArray(newQueue) && newQueue.length) {
     queue = [...newQueue];
@@ -203,8 +204,10 @@ async function playTrack(track, newQueue = null) {
   updateMediaSession();
 }
 
+window.addEventListener('sonaro:off', () => { engine.pause(); updatePlayButtons(); });
+
 function togglePlayPause() {
-  if (!currentTrack) return;
+  if (!currentTrack || document.body.classList.contains('app-off')) return;
   if (!hasStartedOnce) {
     playTrack(currentTrack);
     return;
