@@ -371,6 +371,8 @@ jobs:
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
             # Stray spaces from copying are removed; the notice says what is wrong without showing the key
             B64=$(printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]')
+            # Every such key file starts with "MII"; put back an "M" lost while selecting by hand
+            case "$B64" in IIJ*|IIK*|IIL*) B64="M$B64" ;; esac
             case "$B64" in MII*) head=yes ;; *) head=no ;; esac
             echo "::notice::Key secret has ${#B64} characters, starts correctly: $head"
             printf '%s' "$B64" | base64 -d > android/app/sonaro.p12
