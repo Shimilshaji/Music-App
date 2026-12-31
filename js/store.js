@@ -3,6 +3,8 @@
  * saved stream URLs, theme, volume, equalizer, and playback preferences.
  */
 
+import { DEFAULT_YT_KEY } from './config.js';
+
 const STORAGE_KEY = 'sonora_player_state_v1';
 
 const DEFAULT_STATE = {
@@ -23,7 +25,7 @@ const DEFAULT_STATE = {
   ],
   customTracks: [], // persisted user-added stream URLs (not local File blob URLs)
   youtubeTracks: [], // persisted user-added YouTube videos / playlists
-  ytApiKey: '', // optional user-provided YouTube Data API v3 key for direct search
+  ytApiKey: DEFAULT_YT_KEY, // optional user-provided YouTube Data API v3 key for direct search
   recentIds: ['synth-midnight-rain'],
   theme: 'spotify',
   language: 'Malayalam',
@@ -47,7 +49,7 @@ export function loadState() {
       playlists: Array.isArray(parsed.playlists) ? parsed.playlists : DEFAULT_STATE.playlists,
       customTracks: Array.isArray(parsed.customTracks) ? parsed.customTracks : [],
       youtubeTracks: Array.isArray(parsed.youtubeTracks) ? parsed.youtubeTracks : [],
-      ytApiKey: typeof parsed.ytApiKey === 'string' ? parsed.ytApiKey : '',
+      ytApiKey: parsed.ytApiKey || DEFAULT_YT_KEY,
       recentIds: Array.isArray(parsed.recentIds) ? parsed.recentIds : [],
       eqGains: Array.isArray(parsed.eqGains) && parsed.eqGains.length === 5 ? parsed.eqGains : [0, 0, 0, 0, 0],
     };
@@ -63,7 +65,8 @@ export function saveState(state) {
       playlists: state.playlists,
       customTracks: state.customTracks,
       youtubeTracks: state.youtubeTracks,
-      ytApiKey: state.ytApiKey,
+      // Don't copy the shared key into storage, so a replaced key takes effect.
+      ytApiKey: state.ytApiKey === DEFAULT_YT_KEY ? '' : state.ytApiKey,
       recentIds: state.recentIds.slice(0, 20),
       theme: state.theme,
       language: state.language,
