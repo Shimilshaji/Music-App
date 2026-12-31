@@ -1,0 +1,24 @@
+{
+  "name": "Sonaro — Free Music Player",
+  "short_name": "Sonaro",
+  "description": "Spotify-style free online music streaming, live radio, local audio playback, equalizer, and visualizer.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#1db954",
+  "icons": [
+    {
+      "src": "assets/sonaro-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/sonaro-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

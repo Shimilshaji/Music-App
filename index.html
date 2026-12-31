@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="spotify">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Sonaro — a Spotify-style free web music player with built-in studio tracks, free online streaming discovery, live radio, local file playback, 5-band equalizer, and real-time audio visualizer." />
+  <meta name="theme-color" content="#1db954" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Sonaro — Free Music Player</title>
+  <link rel="icon" type="image/png" href="assets/sonaro-logo.png" />
+  <link rel="apple-touch-icon" href="assets/sonaro-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- App Shell -->
+  <div class="app-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Left Floating Rail (Spotify-style 2 cards) -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <!-- Card 1: Brand + Primary Navigation -->
+      <div class="sidebar-panel sidebar-top-panel">
+        <div class="sidebar-header">
+          <button class="brand" data-nav="home" aria-label="Sonaro Home">
+            <img src="assets/sonaro-logo.png" alt="" class="brand-logo-img" width="32" height="32" />
+            <span class="brand-name">Sonaro</span>
+          </button>
+          <button id="sidebar-close-btn" class="icon-btn mobile-only" aria-label="Close navigation menu">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <nav class="primary-nav" aria-label="Main menu">
+          <ul role="list">
+            <li>
+              <button class="nav-item is-active" data-nav="home" aria-current="page">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+                <span>Home</span>
+              </button>
+            </li>
+            <li>
+              <button class="nav-item" data-nav="discover">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <span>Search &amp; Discover</span>
+              </button>
+            </li>
+            <li>
+              <button class="nav-item" data-nav="radio">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+                <span>Live Radio</span>
+              </button>
+            </li>
+            <li>
+              <button class="nav-item" data-nav="youtube">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+                <span>YouTube</span>
+              </button>
+            </li>
+            <li>
+              <button class="nav-item" data-nav="about">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                <span>About</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+      <!-- Card 2: Your Library -->
+      <div class="sidebar-panel sidebar-library-panel">
+        <div class="library-header">
+          <button class="library-title-btn" data-nav="liked" aria-label="Your Library">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>
+            <span>Your Library</span>
+          </button>
+          <div class="library-header-actions">
+            <button id="new-playlist-btn" class="icon-btn icon-btn-sm" aria-label="Create new playlist" title="Create playlist">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="library-pills" role="group" aria-label="Filter library">
+          <button class="lib-pill is-active" data-lib-filter="all">All</button>
+          <button class="lib-pill" data-lib-filter="playlists">Playlists</button>
+          <button class="lib-pill" data-lib-filter="collections">Collections</button>
+        </div>
+
+        <div class="library-scroll">
+          <ul class="library-list" role="list" id="library-fixed-list">
+            <li data-lib-kind="collections">
+              <button class="lib-item" data-nav="liked">
+                <span class="lib-thumb lib-thumb-liked" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="#fff"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                </span>
+                <span class="lib-meta">
+                  <span class="lib-name">Liked Songs</span>
+                  <span class="lib-sub">Playlist · <span id="liked-count">0</span> songs</span>
+                </span>
+              </button>
+            </li>
+            <li data-lib-kind="collections">
+              <button class="lib-item" data-nav="radio">
+                <span class="lib-thumb lib-thumb-radio" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/></svg>
+                </span>
+                <span class="lib-meta">
+                  <span class="lib-name">Live Radio</span>
+                  <span class="lib-sub">Global streams</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+          <ul id="sidebar-playlists" class="library-list" role="list"></ul>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Floating Main Panel -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
+          </button>
+          <div class="history-btns" aria-hidden="true">
+            <button id="nav-back-btn" class="history-btn" aria-label="Go back">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button id="nav-forward-btn" class="history-btn" aria-label="Go forward">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <label for="search-input" class="sr-only">What do you want to play?</label>
+            <input id="search-input" type="search" class="search-input" placeholder="Search songs, artists, radio..." autocomplete="off" />
+            <button id="search-clear-btn" class="search-clear" hidden aria-label="Clear search">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="theme-picker" role="group" aria-label="Accent color theme">
+            <button class="theme-dot is-active" data-set-theme="spotify" aria-label="Spotify green theme" title="Green (Default)"></button>
+            <button class="theme-dot" data-set-theme="violet" aria-label="Violet theme" title="Violet"></button>
+            <button class="theme-dot" data-set-theme="cyan" aria-label="Cyan theme" title="Cyan"></button>
+            <button class="theme-dot" data-set-theme="amber" aria-label="Amber theme" title="Amber"></button>
+            <button class="theme-dot" data-set-theme="rose" aria-label="Rose theme" title="Rose"></button>
+          </div>
+          <button id="shortcuts-btn" class="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"/></svg>
+          </button>
+          <span class="profile-pill" title="Free Edition — No login required">
+            <span class="profile-avatar" aria-hidden="true">S</span>
+            <span class="profile-label">Free</span>
+          </span>
+        </div>
+      </header>
+
+      <main id="main-content" class="main-content" tabindex="-1">
+        <!-- Dynamic view rendered by app.js -->
+      </main>
+    </div>
+
+    <!-- Right Floating Now Playing & Queue Panel (Spotify-style) -->
+    <aside id="queue-drawer" class="queue-drawer" aria-label="Now playing view and queue">
+      <div class="drawer-header">
+        <div class="drawer-tabs" role="tablist" aria-label="Right panel view">
+          <button class="drawer-tab is-active" role="tab" aria-selected="true" data-drawer-tab="now">Now Playing</button>
+          <button class="drawer-tab" role="tab" aria-selected="false" data-drawer-tab="queue">Queue</button>
+        </div>
+        <button id="queue-close-btn" class="icon-btn icon-btn-sm" aria-label="Close Now Playing panel">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div id="drawer-now-tab" class="drawer-tab-body">
+        <div id="yt-embed-shell" class="yt-embed-shell" hidden>
+          <div class="yt-embed-frame">
+            <div id="yt-player-mount"></div>
+          </div>
+        </div>
+        <div id="drawer-now-playing"></div>
+        <div class="drawer-viz-card">
+          <div class="drawer-viz-header">
+            <span>Live Spectrum</span>
+            <button id="drawer-open-fs" class="btn-link">Expand</button>
+          </div>
+          <canvas id="drawer-canvas" class="drawer-canvas" aria-hidden="true"></canvas>
+        </div>
+        <div id="drawer-about-card" class="drawer-card"></div>
+        <div class="drawer-card">
+          <div class="drawer-card-head">
+            <span>Next in queue</span>
+            <button id="jump-queue-tab" class="btn-link">Open queue</button>
+          </div>
+          <div id="drawer-next-preview"></div>
+        </div>
+      </div>
+
+      <div id="drawer-queue-tab" class="drawer-tab-body" hidden>
+        <div class="drawer-section-header">
+          <span class="drawer-subhead">Queue · <span id="queue-count">0 tracks</span></span>
+          <button id="clear-queue-btn" class="btn-link" aria-label="Clear upcoming queue">Clear queue</button>
+        </div>
+        <ul id="queue-list" class="queue-list" role="list"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Fixed Bottom Black Player Bar (Spotify-style) -->
+  <footer class="player-bar" role="region" aria-label="Audio player controls">
+    <!-- Left: Track Info -->
+    <div class="player-track">
+      <button id="open-fullscreen-btn" class="player-art-btn" aria-label="Open fullscreen visualizer">
+        <img id="player-art" class="player-art" alt="Current track artwork" />
+        <span class="player-art-expand" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+        </span>
+      </button>
+      <div class="player-meta">
+        <div id="player-title" class="player-title">Midnight Rain</div>
+        <div id="player-artist" class="player-artist">Velvet Tape</div>
+      </div>
+      <button id="player-like-btn" class="icon-btn player-like" aria-label="Save to Liked Songs" aria-pressed="false" title="Save to Liked Songs (L)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+      </button>
+    </div>
+
+    <!-- Center: Transport & Seek -->
+    <div class="player-center">
+      <div class="transport-controls">
+        <button id="shuffle-btn" class="icon-btn toggle-dot-btn" aria-label="Toggle shuffle" aria-pressed="false" title="Shuffle (S)">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" x2="21" y1="20" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" x2="21" y1="15" y2="21"/><line x1="4" x2="9" y1="4" y2="9"/></svg>
+        </button>
+        <button id="prev-btn" class="icon-btn" aria-label="Previous track" title="Previous (P)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6V5zm3.5 7 9.5 6.5V5.5L9.5 12z"/></svg>
+        </button>
+        <button id="play-pause-btn" class="play-btn" aria-label="Play" title="Play / Pause (Space)">
+          <svg id="play-icon" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>
+          <svg id="pause-icon" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true" hidden><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
+        </button>
+        <button id="next-btn" class="icon-btn" aria-label="Next track" title="Next (N)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2V5zM5 5.5v13L14.5 12 5 5.5z"/></svg>
+        </button>
+        <button id="repeat-btn" class="icon-btn toggle-dot-btn" aria-label="Repeat mode: off" aria-pressed="false" title="Repeat (R)">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+          <span id="repeat-one-badge" class="repeat-badge" hidden>1</span>
+        </button>
+      </div>
+
+      <div class="seek-row">
+        <span id="current-time" class="time-label">0:00</span>
+        <div class="range-wrap" id="seek-wrap">
+          <div class="range-track"><div id="seek-fill" class="range-fill"></div></div>
+          <label for="seek-slider" class="sr-only">Playback progress</label>
+          <input id="seek-slider" class="range-input" type="range" min="0" max="1000" value="0" step="1" aria-valuetext="0:00 of 0:00" />
+          <div id="seek-tooltip" class="seek-tooltip" hidden>0:00</div>
+        </div>
+        <span id="total-time" class="time-label">0:00</span>
+      </div>
+    </div>
+
+    <!-- Right: Extra Controls & Volume -->
+    <div class="player-extras">
+      <button id="speed-btn" class="pill-control" aria-label="Playback speed: 1x" title="Playback speed">1x</button>
+      <button id="eq-btn" class="icon-btn" aria-label="Open equalizer" title="Equalizer">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>
+      </button>
+      <button id="sleep-btn" class="icon-btn" aria-label="Set sleep timer" title="Sleep timer">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <span id="sleep-dot" class="active-dot" hidden></span>
+      </button>
+      <button id="queue-toggle-btn" class="icon-btn is-active" aria-label="Toggle Now Playing panel" aria-pressed="true" aria-controls="queue-drawer" title="Now Playing & Queue">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h12M3 18h12"/><circle cx="19" cy="15" r="2"/><path d="M21 15V9"/></svg>
+      </button>
+      <button id="visualizer-btn" class="icon-btn" aria-label="Open fullscreen visualizer" title="Fullscreen Visualizer (F)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+      </button>
+
+      <div class="volume-control">
+        <button id="mute-btn" class="icon-btn" aria-label="Mute volume" aria-pressed="false" title="Mute (M)">
+          <svg id="vol-high-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="vol-mute-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" x2="17" y1="9" y2="15"/><line x1="17" x2="23" y1="9" y2="15"/></svg>
+        </button>
+        <div class="range-wrap volume-range-wrap">
+          <div class="range-track"><div id="volume-fill" class="range-fill"></div></div>
+          <label for="volume-slider" class="sr-only">Volume</label>
+          <input id="volume-slider" class="range-input" type="range" min="0" max="100" value="80" aria-valuetext="80 percent" />
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Fullscreen Immersive Visualizer Overlay -->
+  <section id="fullscreen-player" class="fullscreen-player" role="dialog" aria-modal="true" aria-label="Immersive Now Playing Visualizer" hidden>
+    <canvas id="fullscreen-canvas" class="fullscreen-canvas" aria-hidden="true"></canvas>
+    <div class="fullscreen-inner">
+      <div class="fs-topbar">
+        <div class="fs-badge" id="fs-source-badge">STUDIO SYNTH</div>
+        <div class="fs-viz-modes" role="group" aria-label="Visualizer style">
+          <button class="chip is-active" data-viz-mode="bars">Bars</button>
+          <button class="chip" data-viz-mode="orb">Radial Orb</button>
+          <button class="chip" data-viz-mode="wave">Waveform</button>
+          <button class="chip" data-viz-mode="particles">Aura</button>
+        </div>
+        <button id="close-fullscreen-btn" class="icon-btn" aria-label="Close fullscreen visualizer">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="fs-center">
+        <div class="fs-art-wrap" id="fs-art-wrap">
+          <img id="fs-art" class="fs-art" alt="Album artwork" />
+        </div>
+        <div class="fs-meta">
+          <h2 id="fs-title" class="fs-title">Midnight Rain</h2>
+          <p id="fs-artist" class="fs-artist">Velvet Tape</p>
+          <div id="fs-tags" class="fs-tags"></div>
+          <p id="fs-description" class="fs-description"></p>
+        </div>
+      </div>
+
+      <div class="fs-controls">
+        <div class="fs-seek-row">
+          <span id="fs-current-time" class="time-label">0:00</span>
+          <div class="range-wrap">
+            <div class="range-track"><div id="fs-seek-fill" class="range-fill"></div></div>
+            <label for="fs-seek-slider" class="sr-only">Fullscreen playback progress</label>
+            <input id="fs-seek-slider" class="range-input" type="range" min="0" max="1000" value="0" step="1" />
+          </div>
+          <span id="fs-total-time" class="time-label">0:00</span>
+        </div>
+        <div class="transport-controls fs-transport">
+          <button id="fs-shuffle-btn" class="icon-btn toggle-dot-btn" aria-label="Toggle shuffle">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" x2="21" y1="20" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" x2="21" y1="15" y2="21"/><line x1="4" x2="9" y1="4" y2="9"/></svg>
+          </button>
+          <button id="fs-prev-btn" class="icon-btn" aria-label="Previous track">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 5h2v14H6V5zm3.5 7 9.5 6.5V5.5L9.5 12z"/></svg>
+          </button>
+          <button id="fs-play-btn" class="play-btn play-btn-lg" aria-label="Play">
+            <svg id="fs-play-icon" viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"/></svg>
+            <svg id="fs-pause-icon" viewBox="0 0 24 24" width="28" height="28" fill="currentColor" hidden><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
+          </button>
+          <button id="fs-next-btn" class="icon-btn" aria-label="Next track">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M16 5h2v14h-2V5zM5 5.5v13L14.5 12 5 5.5z"/></svg>
+          </button>
+          <button id="fs-repeat-btn" class="icon-btn toggle-dot-btn" aria-label="Toggle repeat">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Equalizer Modal -->
+  <div id="eq-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="eq-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="eq-modal-title">5-Band Equalizer</h2>
+        <button class="icon-btn icon-btn-sm" data-close-modal="eq-modal" aria-label="Close equalizer">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="eq-presets" role="group" aria-label="Equalizer presets">
+        <button class="chip is-active" data-eq-preset="flat">Flat</button>
+        <button class="chip" data-eq-preset="bass">Bass Boost</button>
+        <button class="chip" data-eq-preset="vocal">Vocal</button>
+        <button class="chip" data-eq-preset="electronic">Electronic</button>
+        <button class="chip" data-eq-preset="warm">Warm Vinyl</button>
+        <button class="chip" data-eq-preset="night">Late Night</button>
+      </div>
+      <div class="eq-sliders" id="eq-sliders"></div>
+      <div class="modal-footer">
+        <p class="muted-meta" id="eq-note">Active on all built-in tracks, local files, and CORS-enabled streams.</p>
+        <button class="btn btn-secondary" id="eq-reset-btn">Reset Flat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sleep Timer Modal -->
+  <div id="sleep-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sleep-modal-title" hidden>
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="sleep-modal-title">Sleep Timer</h2>
+        <button class="icon-btn icon-btn-sm" data-close-modal="sleep-modal" aria-label="Close sleep timer">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="muted-meta" id="sleep-status">No active sleep timer.</p>
+      <div class="sleep-grid">
+        <button class="btn btn-secondary" data-sleep-min="5">5 min</button>
+        <button class="btn btn-secondary" data-sleep-min="15">15 min</button>
+        <button class="btn btn-secondary" data-sleep-min="30">30 min</button>
+        <button class="btn btn-secondary" data-sleep-min="45">45 min</button>
+        <button class="btn btn-secondary" data-sleep-min="60">60 min</button>
+        <button class="btn btn-ghost" data-sleep-min="0">Turn Off</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Stream URL Modal -->
+  <div id="url-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="url-modal-title" hidden>
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="url-modal-title">Add Stream / MP3 URL</h2>
+        <button class="icon-btn icon-btn-sm" data-close-modal="url-modal" aria-label="Close add URL dialog">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="url-form" class="modal-form">
+        <div class="field">
+          <label for="stream-url-input">Direct Audio or Radio Stream URL</label>
+          <input id="stream-url-input" type="url" class="text-input" placeholder="https://example.com/track.mp3" required />
+        </div>
+        <div class="field">
+          <label for="stream-title-input">Title (optional)</label>
+          <input id="stream-title-input" type="text" class="text-input" placeholder="Late Night Jazz Stream" />
+        </div>
+        <div class="field">
+          <label for="stream-artist-input">Artist / Station (optional)</label>
+          <input id="stream-artist-input" type="text" class="text-input" placeholder="Web Stream" />
+        </div>
+        <label class="checkbox-row">
+          <input id="stream-is-live" type="checkbox" />
+          <span>Treat as live radio stream</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="url-modal">Cancel</button>
+          <button type="submit" class="btn btn-accent">Add &amp; Play</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Playlist Modal -->
+  <div id="playlist-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="playlist-modal-title" hidden>
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="playlist-modal-title">Create Playlist</h2>
+        <button class="icon-btn icon-btn-sm" data-close-modal="playlist-modal" aria-label="Close create playlist dialog">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="playlist-form" class="modal-form">
+        <div class="field">
+          <label for="playlist-name-input">Playlist Name</label>
+          <input id="playlist-name-input" type="text" class="text-input" placeholder="My Playlist #1" maxlength="50" required />
+        </div>
+        <div class="field">
+          <label for="playlist-desc-input">Description (optional)</label>
+          <input id="playlist-desc-input" type="text" class="text-input" placeholder="Calm beats for late night builds" maxlength="120" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="playlist-modal">Cancel</button>
+          <button type="submit" class="btn btn-accent">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add to Playlist Picker Modal -->
+  <div id="add-to-playlist-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="atp-title" hidden>
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="atp-title">Add to Playlist</h2>
+        <button class="icon-btn icon-btn-sm" data-close-modal="add-to-playlist-modal" aria-label="Close playlist picker">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p id="atp-track-label" class="muted-meta"></p>
+      <div id="atp-list" class="atp-list"></div>
+      <div class="modal-footer">
+        <button id="atp-create-btn" class="btn btn-secondary">+ New Playlist</button>
+        <button class="btn btn-ghost" data-close-modal="add-to-playlist-modal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="shortcuts-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" hidden>
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="shortcuts-title">Keyboard Shortcuts</h2>
+        <button class="icon-btn icon-btn-sm" data-close-modal="shortcuts-modal" aria-label="Close keyboard shortcuts">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <dl class="shortcuts-list">
+        <div><dt><kbd>Space</kbd></dt><dd>Play / Pause</dd></div>
+        <div><dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Seek backward / forward 5s</dd></div>
+        <div><dt><kbd>↑</kbd> / <kbd>↓</kbd></dt><dd>Volume up / down</dd></div>
+        <div><dt><kbd>N</kbd> / <kbd>P</kbd></dt><dd>Next / Previous track</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>Mute / Unmute</dd></div>
+        <div><dt><kbd>S</kbd></dt><dd>Toggle Shuffle</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Cycle Repeat mode</dd></div>
+        <div><dt><kbd>L</kbd></dt><dd>Save to Liked Songs</dd></div>
+        <div><dt><kbd>F</kbd></dt><dd>Toggle Fullscreen Visualizer</dd></div>
+        <div><dt><kbd>/</kbd></dt><dd>Focus Search</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Close modal or visualizer</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <script type="module" src="js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
